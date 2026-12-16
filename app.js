@@ -339,7 +339,7 @@ function vHome() {
     <div id="qres"></div>
     <div id="homeBody">
       <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><b>Hỏi bằng giọng nói</b><span>VD: “Đội anh Hùng còn bao nhiêu?”</span></button>
-      ${homeSummary()}
+      ${homeSummary()}${window.chartsHome ? chartsHome() : ''}
       ${has ? `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
         : `<div class="muted center" style="margin:0 0 12px">Chưa có dữ liệu — bấm <b>Thêm công trình</b> bên dưới, hoặc nhập file Excel ở mục <b>Thêm</b>.</div>`}
       <div class="qa">
@@ -495,6 +495,7 @@ function vTrash() {
 function vMore() {
   topbar('Dữ liệu & tiện ích', DB.updated ? 'Cập nhật ' + new Date(DB.updated).toLocaleString('vi-VN') : '');
   app.innerHTML = `
+    ${window.settingsHTML ? settingsHTML() : ''}
     <div class="sec-title">Đồng bộ giữa các máy</div>
     <div id="syncPanel">${window.syncPanelHTML ? syncPanelHTML() : ''}</div>
     <div class="sec-title">Nhập dữ liệu</div>
@@ -1286,8 +1287,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const CHANGELOG = [
+  { v: '1.9.1', d: '16/12/2026', notes: ['Mục Thêm → Cài đặt → “Dùng biểu đồ”: bật thì trang chủ, báo cáo, công nợ, khối lượng, chi phí chung, hoá đơn hiển thị kèm biểu đồ tròn / cột; tắt thì hiển thị như cũ', 'Cài đặt này lưu riêng trên từng máy'] },
   { v: '1.9.0', d: '16/12/2026', notes: ['Thời hạn trả tiền khoán chuyển từ công trình sang từng công việc (Thêm / Sửa công việc)', 'Công nợ khoán tính theo hạn của từng công việc, tạm ứng trừ vào việc có hạn sớm nhất trước', 'Hạn đã đặt ở công trình cũ được tự chuyển xuống các công việc'] },
   { v: '1.8.9', d: '16/12/2026', notes: ['Ô tên công việc có nút ✕ xoá nhanh và mũi tên ▼ gợi ý tên: các công việc đã gộp hiện trước, rồi đến tên đã dùng; gõ chữ để lọc'] },
   { v: '1.8.8', d: '16/12/2026', notes: ['Trong Sửa công việc có nút “Gộp với công việc khác”: chỉ liệt kê các công việc cùng công trình, cùng đơn giá (cùng đơn vị, cùng đội) để tích chọn gộp'] },

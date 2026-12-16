@@ -69,6 +69,7 @@ function vCP() {
   const s = sumCP();
   topbar('Chi phí chung', `Toàn công ty · còn nợ ${fmtShort(s.con)}`, true);
   app.innerHTML = `${debtBox('Chi phí chung toàn công ty', s, ['Tổng chi phí phải trả', 'Đã trả'])}
+    ${chartsList('cp')}
     ${searchBox('qcp', cpQuery, 'Tìm tên người, khoản chi…', true)}
     <div id="cplist">${cpListHTML()}</div>
     <div class="btns one"><button class="btn ghost" data-act="add-nhom">${ic('plus')} Thêm loại chi phí khác</button></div>`;
@@ -153,6 +154,7 @@ function vHD() {
   topbar('Công nợ hoá đơn', `${us.length} đơn vị · còn nợ ${fmtShort(s.con)}`, true);
   app.innerHTML = `${debtBox('Công nợ hoá đơn', s, ['Tổng hoá đơn (sau thuế)', 'Đã chuyển'])}
     <div class="btns"><button class="btn ok" data-act="add-hd">${ic('plus')} Nhập hoá đơn</button><button class="btn" data-act="add-ck">${ic('cash')} Tiền đã chuyển</button></div>
+    ${chartsList('hd')}
     ${us.length ? searchBox('qhd', hdQuery, 'Tìm đơn vị…', true) : ''}
     <div id="hdlist">${hdListHTML()}</div>`;
 }
@@ -277,7 +279,7 @@ function noResults() {
   const by = t => L.filter(x => x.loai === t).reduce((a, x) => a + x.tien, 0);
   const over = L.filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).reduce((a, x) => a + x.tien, 0);
   const lim2 = new Date(Date.parse(todayISO()) + lim * DAY_MS).toISOString().slice(0, 10);
-  return `<div class="card hero"><h2>Tổng công nợ cần trả đến ${fmtDate(lim2)}</h2><div class="big">${fmt(tot)}</div>
+  return chartsNo(L) + `<div class="card hero"><h2>Tổng công nợ cần trả đến ${fmtDate(lim2)}</h2><div class="big">${fmt(tot)}</div>
       <div class="meta">${groups.length} người / đơn vị · ${L.length} khoản${over ? ` · <b>quá hạn ${fmt(over)}</b>` : ''}</div>
       ${noLoai === 'all' ? `<div class="row3" style="grid-template-columns:1fr 1fr 1fr"><div class="pill"><div class="lbl">Khoán</div><div class="v">${fmtShort(by('khoan'))}</div></div><div class="pill"><div class="lbl">Chi phí</div><div class="v">${fmtShort(by('cp'))}</div></div><div class="pill"><div class="lbl">Hoá đơn</div><div class="v">${fmtShort(by('hd'))}</div></div></div>` : ''}</div>
     ${groups.map(g => `<div class="card debt">
@@ -286,7 +288,7 @@ function noResults() {
       ${g.lines.sort((a, b) => (a.han || '9').localeCompare(b.han || '9')).map(x => `<${x.link ? `a href="#${esc(x.link)}"` : `button type="button" data-act="edit-cp" data-id="${x.id}"`} class="dl">
         <span class="dn">${hl(x.noiDung, noQuery)}<small>${x.han ? esc(hanText(x)) + ' ' + hanChip(x) : 'Chưa đặt hạn trả'}</small></span><b>${fmt(x.tien)}</b></${x.link ? 'a' : 'button'}>`).join('')}</div>`).join('')
       || emptyBox('bell', 'Không có khoản nào', `Không có công nợ cần trả trong ${lim} ngày tới${noNoHan ? '' : ' (chưa tính các khoản chưa đặt hạn)'}.`)}
-    <div class="hint muted center" style="margin-bottom:12px">Đặt thời hạn trả: khoán ở “Sửa” công trình; chi phí, hoá đơn ở từng khoản.</div>`;
+    <div class="hint muted center" style="margin-bottom:12px">Đặt thời hạn trả: khoán ở “Sửa” từng công việc; chi phí, hoá đơn ở từng khoản.</div>`;
 }
 
 /* ================== TỔNG KHỐI LƯỢNG ================== */
@@ -314,7 +316,7 @@ function klResults() {
   const jobs = DB.hm.filter(h => (klCt === 'all' || h.ctId === klCt) && (!k || nd(h.ten).includes(k)));
   const gs = klGroups(jobs), tot = gs.reduce((a, g) => a + g.tt, 0);
   if (!gs.length) return emptyBox('ruler', 'Không có công việc', k ? 'Không tìm thấy công việc này.' : 'Chưa có công việc giao khoán.');
-  return `<div class="card"><div class="stat"><span class="k">${klCt === 'all' ? 'Tất cả công trình' : esc(ctName(klCt))}</span><span class="v pri">${fmt(tot)}</span></div><div class="stat"><span class="k">Số loại công việc</span><span class="v">${gs.length}</span></div></div>
+  return chartsKL(gs) + `<div class="card"><div class="stat"><span class="k">${klCt === 'all' ? 'Tất cả công trình' : esc(ctName(klCt))}</span><span class="v pri">${fmt(tot)}</span></div><div class="stat"><span class="k">Số loại công việc</span><span class="v">${gs.length}</span></div></div>
     <div class="card" style="padding:10px;overflow-x:auto"><table class="pv rt"><tr><th>Công việc</th><th class="n">Khối lượng</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th></tr>
     ${gs.map(g => `<tr><td><b>${hl(g.ten, klQuery)}</b><br><span class="muted">${g.n > 1 ? g.n + ' dòng · ' : ''}${klCt === 'all' && g.cts.size > 1 ? g.cts.size + ' công trình · ' : ''}${esc([...g.dois].join(', '))}</span></td>
       <td class="n">${g.kl ? fmtKL(g.kl) + ' ' + esc(g.dv) : ''}</td><td class="n">${g.dg ? fmtN(g.dg) : ''}</td><td class="n"><b>${fmtN(g.tt)}</b></td></tr>`).join('')}
@@ -554,6 +556,7 @@ function vBC() {
   app.innerHTML = `<div class="btns"><button class="btn ok" data-act="report">${ic('excel')} Xuất Excel</button><a class="btn" href="#no">${ic('bell')} Tra công nợ</a></div>
     ${searchBox('qbc', bcQuery, 'Tìm nhanh trong báo cáo…', true)}
     <div id="bcHint" class="muted center" style="margin:-4px 0 8px"></div>
+    <div id="bcCharts">${chartsBC()}</div>
     <div id="bcBody">${h}</div>`;
   if (bcQuery) filterReport(bcQuery);
 }
@@ -1153,3 +1156,78 @@ function migrateHan() {
   if (ch) save();
 }
 window.migrateHan = migrateHan;
+
+/* ================== BIỂU ĐỒ (bật/tắt ở mục Thêm → Cài đặt, lưu riêng từng máy) ================== */
+const PREF_KEY = 'tdkhoan_pref';
+const getPref = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } };
+const chartsOn = () => !!getPref().charts;
+function setPref(k, v) { const p = getPref(); p[k] = v; try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) {} }
+const CH_COL = ['#0B4F8A', '#F28C28', '#14804A', '#7B4FC4', '#C62828', '#1F9FB5', '#B8860B', '#5A6B7B'];
+/* Cột ngang xếp chồng: da (đã trả) xanh lá + con (còn lại) cam; rows = [{l, da, con, href}] */
+function barChart(title, rows, o = {}) {
+  rows = rows.filter(r => (r.da || 0) + (r.con || 0) > 0);
+  if (!rows.length) return '';
+  const mx = Math.max(...rows.map(r => Math.max(0, r.da) + Math.max(0, r.con)), 1);
+  const [n1, n2] = o.names || ['Đã trả', 'Còn lại'];
+  return `<div class="card chart"><h2>${esc(title)}</h2>
+    <div class="lg"><span><i style="background:#14804A"></i>${esc(n1)}</span><span><i style="background:#F28C28"></i>${esc(n2)}</span></div>
+    ${rows.slice(0, o.max || 12).map(r => { const a = Math.max(0, r.da), c = Math.max(0, r.con);
+      const w = x => (x / mx * 100).toFixed(1) + '%';
+      const lab = `<div class="bl"><span>${esc(r.l)}</span><b>${fmtShort(a + c)}</b></div>`;
+      const bar = `<div class="bb"><i style="width:${w(a)};background:#14804A"></i><i style="width:${w(c)};background:#F28C28"></i></div>`;
+      return r.href ? `<a class="br" href="${esc(r.href)}">${lab}${bar}</a>` : `<div class="br">${lab}${bar}</div>`; }).join('')}
+    ${rows.length > (o.max || 12) ? `<div class="muted" style="font-size:.8rem">Hiện ${o.max || 12}/${rows.length} mục lớn nhất.</div>` : ''}</div>`;
+}
+/* Biểu đồ tròn (donut): parts = [{l, v}] */
+function donutChart(title, parts, centerLb) {
+  parts = parts.filter(p => p.v > 0); const tot = parts.reduce((a, p) => a + p.v, 0);
+  if (!tot) return '';
+  const R = 52, C = 2 * Math.PI * R; let off = 0;
+  const arcs = parts.map((p, i) => { const len = p.v / tot * C, a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CH_COL[i % CH_COL.length]}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`; off += len; return a; }).join('');
+  return `<div class="card chart"><h2>${esc(title)}</h2><div class="dn-wrap">
+    <svg viewBox="0 0 140 140" class="dn-svg" role="img" aria-label="${esc(title)}">${arcs}<text x="70" y="66" text-anchor="middle" font-size="11" fill="#667">${esc(centerLb || 'Tổng')}</text><text x="70" y="84" text-anchor="middle" font-size="13" font-weight="800" fill="#0B4F8A">${fmtShort(tot)}</text></svg>
+    <div class="dn-lg">${parts.map((p, i) => `<div><i style="background:${CH_COL[i % CH_COL.length]}"></i><span>${esc(p.l)}</span><b>${Math.round(p.v / tot * 100)}%</b><small>${fmtShort(p.v)}</small></div>`).join('')}</div></div></div>`;
+}
+/* Các nhóm biểu đồ theo từng màn */
+function chartsHome() {
+  if (!chartsOn()) return '';
+  const G = sumGroups(); if (!G.length) return '';
+  return donutChart('Cơ cấu tổng chi phí', G.map(g => ({ l: g.ten.split(' (')[0], v: g.tong })), 'Tổng chi phí')
+    + barChart('Đã trả / còn phải trả theo khoản', G.map(g => ({ l: g.ten.split(' (')[0], da: g.da, con: g.con, href: g.h })), { names: ['Đã trả / tạm ứng', 'Còn phải trả'] });
+}
+function chartsBC() {
+  if (!chartsOn()) return '';
+  const G = sumGroups(); if (!G.length) return '';
+  const by = G.find(g => g.k === 'kh'), cp = G.find(g => g.k === 'cp'), hd = G.find(g => g.k === 'hd');
+  return `<div class="chart-sec muted">Biểu đồ</div>` + chartsHome()
+    + (by ? barChart('Khoán theo công trình', by.items.map(x => ({ l: x.ten, da: x.da, con: x.con, href: x.h })), { names: ['Đã tạm ứng', 'Còn phải trả'] }) : '')
+    + (by ? barChart('Khoán theo đội trưởng', leaders().map(n => { const s = sumDT(n); return { l: n, da: s.ung, con: s.con, href: '#dt/' + encodeURIComponent(n) }; }).sort((a, b) => (b.da + b.con) - (a.da + a.con)), { names: ['Đã tạm ứng', 'Còn phải trả'] }) : '')
+    + (cp ? barChart('Chi phí chung theo loại', cp.items.map(x => ({ l: x.ten, da: x.da, con: x.con, href: '#cp' })), { names: ['Đã trả', 'Còn nợ'] }) : '')
+    + (hd ? barChart('Hoá đơn theo đơn vị', hd.items.map(x => ({ l: x.ten, da: x.da, con: x.con, href: x.h })), { names: ['Đã chuyển', 'Còn nợ'] }) : '');
+}
+function chartsNo(L) {
+  if (!chartsOn() || !L.length) return '';
+  const b = (a, z) => L.filter(x => x.han && daysTo(x.han) >= a && daysTo(x.han) <= z).reduce((t, x) => t + x.tien, 0);
+  const sumP = f => L.filter(f).reduce((t, x) => t + x.tien, 0);
+  return donutChart('Công nợ theo loại', [{ l: 'Khoán nhân công', v: sumP(x => x.loai === 'khoan') }, { l: 'Chi phí chung', v: sumP(x => x.loai === 'cp') }, { l: 'Hoá đơn', v: sumP(x => x.loai === 'hd') }], 'Cần trả')
+    + donutChart('Công nợ theo thời hạn', [{ l: 'Quá hạn', v: b(-99999, -1) }, { l: '0 – 7 ngày', v: b(0, 7) }, { l: '8 – 30 ngày', v: b(8, 30) }, { l: 'Trên 30 ngày', v: b(31, 99999) }, { l: 'Chưa đặt hạn', v: sumP(x => !x.han) }], 'Cần trả');
+}
+function chartsKL(gs) {
+  if (!chartsOn() || !gs.length) return '';
+  const top = gs.slice().sort((a, b) => b.tt - a.tt);
+  return barChart('Công việc có thành tiền lớn nhất', top.map(g => ({ l: g.ten, da: g.tt, con: 0 })), { names: ['Thành tiền', ''], max: 10 });
+}
+function chartsList(kind) {
+  if (!chartsOn()) return '';
+  const G = sumGroups(), g = G.find(x => x.k === kind); if (!g) return '';
+  return kind === 'cp' ? barChart('Chi phí chung theo loại', g.items.map(x => ({ l: x.ten, da: x.da, con: x.con })), { names: ['Đã trả', 'Còn nợ'] })
+    : barChart('Hoá đơn theo đơn vị', g.items.map(x => ({ l: x.ten, da: x.da, con: x.con, href: x.h })), { names: ['Đã chuyển', 'Còn nợ'] });
+}
+window.chartsOn = chartsOn; window.setPref = setPref;
+function settingsHTML() {
+  const on = chartsOn();
+  return `<div class="sec-title">Cài đặt</div>
+    <button class="item" data-act="tog-charts" role="switch" aria-checked="${on}"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Dùng biểu đồ</div><div class="s">${on ? 'Đang bật: báo cáo, thống kê hiển thị kèm biểu đồ' : 'Đang tắt: hiển thị bảng số như bình thường'}</div></div><span class="sw ${on ? 'on' : ''}"><i></i></span></button>`;
+}
+window.settingsHTML = settingsHTML;
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="tog-charts"]'); if (!b) return; setPref('charts', !chartsOn()); render(); toast(chartsOn() ? 'Đã bật biểu đồ' : 'Đã tắt biểu đồ'); });
