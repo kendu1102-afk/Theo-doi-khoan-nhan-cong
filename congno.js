@@ -333,6 +333,11 @@ function formGop(ctId) {
       <div class="fld" style="margin:10px 0 8px"><label for="gten${i}">Tên công việc sau khi gộp</label><input id="gten${i}" value="${esc([...new Set(a.map(h => h.ten.trim()))].join(', '))}"></div>
       <button type="button" class="btn ok block" data-act="do-gop" data-g="${i}" data-ct="${ctId}">${ic('merge')} Gộp các dòng đã chọn</button></div>`).join('')}`, null, { noFocus: true });
 }
+// Dòng gộp giữ lại chi tiết từng hạng mục gốc trong h.gop (để xem lại hoặc tách ra như cũ)
+const gopPart = h => ({ id: h.id, ten: h.ten, kl: +h.kl || 0, dv: h.dv || '', dg: round(h.dg), tt: round(h.tt), doi: h.doi || '', ghiChu: h.ghiChu || '' });
+const gopNote = h => h.gop && h.gop.length ? 'Gộp từ: ' + h.gop.map(g => `${g.ten} ${fmtKL(g.kl)} ${g.dv}${g.ghiChu ? ' (' + g.ghiChu + ')' : ''}`.replace(/\s+/g, ' ').trim()).join('; ') : '';
+const hmNote = h => [h.ghiChu, gopNote(h)].filter(Boolean).join(' · ');
+const stripGopNote = t => String(t || '').replace(/\s*·?\s*Gộp từ:.*$/, '').trim();
 function doGop(ctId, i) {
   const box = document.querySelector(`.gop[data-g="${i}"]`);
   const ids = [...box.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
@@ -341,12 +346,53 @@ function doGop(ctId, i) {
   if (!ten) { toast('Hãy nhập tên công việc'); return; }
   const list = ids.map(id => DB.hm.find(h => h.id === id)).filter(Boolean);
   const first = list[0];
+  const parts = list.flatMap(h => h.gop && h.gop.length ? h.gop : [gopPart(h)]);
   const kl = Math.round(list.reduce((a, h) => a + (+h.kl || 0), 0) * 1000) / 1000;
-  const note = 'Gộp từ: ' + list.map(h => `${h.ten} ${fmtKL(h.kl)} ${h.dv || ''}`.trim()).join('; ');
-  list.slice(1).forEach(h => trashOne('hm', h.id));
-  Object.assign(first, { ten, kl, tt: 0, ghiChu: [first.ghiChu && !/^Gộp từ:/.test(first.ghiChu) ? first.ghiChu : '', note].filter(Boolean).join(' · ') });
+  const drop = new Set(list.slice(1).map(h => h.id));
+  DB.hm = DB.hm.filter(h => !drop.has(h.id));
+  Object.assign(first, { ten, kl, tt: 0, gop: parts, ghiChu: '' });
   save(); closeSheet(); render();
-  toast(`Đã gộp ${list.length} dòng thành “${ten}” ${fmtKL(kl)} ${first.dv || ''} (dòng cũ trong thùng rác)`);
+  toast(`Đã gộp ${parts.length} hạng mục thành “${ten}” ${fmtKL(kl)} ${first.dv || ''}. Bấm “Xem chi tiết” để xem từng hạng mục.`);
+}
+function gopView(id) {
+  const h = DB.hm.find(x => x.id === id); if (!h || !h.gop) return;
+  const sum = h.gop.reduce((a, g) => a + (g.kl && g.dg ? round(g.kl * g.dg) : g.tt), 0);
+  const klSum = Math.round(h.gop.reduce((a, g) => a + g.kl, 0) * 1000) / 1000;
+  openSheet('Chi tiết hạng mục đã gộp', `<div class="note b"><b>${esc(h.ten)}</b> — ${esc(ctName(h.ctId))}<br>Đang tính: ${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ = <b>${fmt(ttHM(h))}</b></div>
+    <div style="overflow:auto;margin-bottom:12px"><table class="pv"><tr><th>Hạng mục / vị trí</th><th class="n">Khối lượng</th><th class="n">Thành tiền</th></tr>
+    ${h.gop.map((g, k) => `<tr><td>${k + 1}. ${esc(g.ten)}${g.ghiChu ? `<br><span class="muted">${esc(g.ghiChu)}</span>` : ''}${g.doi && !sameName(g.doi, h.doi) ? `<br><span class="muted">${esc(g.doi)}</span>` : ''}</td><td class="n">${fmtKL(g.kl)} ${esc(g.dv)}${g.dg && g.dg !== round(h.dg) ? '<br>× ' + fmtN(g.dg) : ''}</td><td class="n">${fmtN(g.kl && g.dg ? g.kl * g.dg : g.tt)}</td></tr>`).join('')}
+    <tr class="ct"><td>Cộng ${h.gop.length} hạng mục</td><td class="n">${fmtKL(klSum)} ${esc(h.dv || '')}</td><td class="n">${fmtN(sum)}</td></tr></table></div>
+    ${Math.abs(klSum - (+h.kl || 0)) > 1e-6 ? `<div class="note">Khối lượng dòng gộp đã được sửa thành ${fmtKL(h.kl)} (khác tổng chi tiết ${fmtKL(klSum)}).</div>` : ''}
+    <button type="button" class="btn block" data-act="edit-hm" data-id="${h.id}">${ic('edit')} Sửa dòng gộp</button>
+    <button type="button" class="btn danger-ghost block" style="margin-top:10px" data-act="gop-tach" data-id="${h.id}">Tách ra như cũ (${h.gop.length} dòng)</button>`, null, { noFocus: true });
+}
+function gopTach(id) {
+  const h = DB.hm.find(x => x.id === id); if (!h || !h.gop) return;
+  if (!confirm(`Tách “${h.ten}” ra lại thành ${h.gop.length} dòng như trước khi gộp?`)) return;
+  const i = DB.hm.indexOf(h);
+  const rows = h.gop.map((g, k) => Object.assign({}, g, { id: k === 0 ? h.id : (DB.hm.some(x => x.id === g.id) ? uid() : g.id), ctId: h.ctId }));
+  DB.hm.splice(i, 1, ...rows);
+  save(); closeSheet(); render(); toast(`Đã tách thành ${rows.length} dòng`);
+}
+
+/* ================== CHUYỂN CÔNG VIỆC SANG CÔNG TRÌNH KHÁC ================== */
+function formMove(ctId, onlyId) {
+  const jobs = DB.hm.filter(h => h.ctId === ctId);
+  const others = DB.ct.filter(c => c.id !== ctId);
+  if (!others.length) { toast('Chưa có công trình khác để chuyển sang. Hãy thêm công trình trước.'); return; }
+  openSheet('Chuyển công việc sang công trình khác', `<div class="note b">Chọn các công việc nhập nhầm của <b>${esc(ctName(ctId))}</b>, rồi chọn công trình đúng.</div>
+    <div class="fld"><label for="mvTo">Chuyển sang công trình</label><select id="mvTo"><option value="">— Chọn công trình —</option>${others.map(c => `<option value="${c.id}">${esc(c.ten)}</option>`).join('')}</select></div>
+    <div class="mv-list">${jobs.map(h => `<label class="chk"><input type="checkbox" name="mv" value="${h.id}" ${onlyId ? (onlyId === h.id ? 'checked' : '') : ''}> <span>${esc(h.ten)} — <b>${h.kl ? fmtKL(h.kl) + ' ' + esc(h.dv || '') : fmt(ttHM(h))}</b>${h.doi ? ` · ${esc(h.doi)}` : ''}${h.gop ? ` · gộp ${h.gop.length}` : ''}</span></label>`).join('')}</div>
+    <button type="button" class="btn ok block" style="margin-top:12px" data-act="do-move" data-ct="${ctId}">Chuyển các dòng đã chọn</button>`, null, { noFocus: true });
+}
+function doMove(ctId) {
+  const to = $('#mvTo').value;
+  const ids = [...document.querySelectorAll('input[name="mv"]:checked')].map(x => x.value);
+  if (!ids.length) { toast('Hãy chọn công việc cần chuyển'); return; }
+  if (!to) { toast('Hãy chọn công trình chuyển sang'); return; }
+  DB.hm.forEach(h => { if (ids.includes(h.id)) h.ctId = to; });
+  save(); closeSheet(); render();
+  toast(`Đã chuyển ${ids.length} công việc sang “${ctName(to)}”`);
 }
 
 /* ================== BÁO CÁO XEM TRONG MÁY ================== */
@@ -371,7 +417,7 @@ function vBC() {
     leaders().map((n, i) => { const s = sumDT(n); return tr([`<b>${esc(n)}</b>`, N(s.giao), N(s.ung), N(s.con)], { s: n, g: 'd' + i, cls: 'gh' }) + s.byCT.map(x => tr([esc(x.ten), N(x.giao), N(x.ung), N(x.con)], { s: x.ten + ' ' + n, p: 'd' + i, cls: 'sub' })).join(''); }).join(''));
   h += sec('Chi tiết giao khoán', th(['Công việc', 'Khối lượng', 'Đơn giá', 'Thành tiền']) +
     DB.ct.map((c, i) => tr([`<b>${toRoman(i + 1)}. ${esc(c.ten)}</b>`, '', '', N(sumCT(c.id).giao)], { s: c.ten, g: 'c' + i, cls: 'gh' }) +
-      DB.hm.filter(x => x.ctId === c.id).map(x => tr([`${esc(x.ten)}<br><small class="muted">${esc(x.doi || 'Chưa giao đội')}</small>`, [x.kl ? fmtKL(x.kl) + ' ' + esc(x.dv || '') : '', 'n'], N(x.dg), N(ttHM(x))], { s: x.ten + ' ' + x.doi, p: 'c' + i })).join('')).join(''));
+      DB.hm.filter(x => x.ctId === c.id).map(x => tr([`${esc(x.ten)}${x.gop ? ` <small class="muted">(gộp ${x.gop.length})</small>` : ''}<br><small class="muted">${esc(x.doi || 'Chưa giao đội')}</small>`, [x.kl ? fmtKL(x.kl) + ' ' + esc(x.dv || '') : '', 'n'], N(x.dg), N(ttHM(x))], { s: x.ten + ' ' + x.doi, p: 'c' + i })).join('')).join(''));
   h += sec('Tạm ứng', th(['Ngày', 'Đội trưởng / công trình', 'Số tiền']) +
     DB.tu.slice().sort((a, b) => (b.ngay || '').localeCompare(a.ngay || '')).map(t => tr([fmtDate(t.ngay), `${esc(t.doi)}<br><small class="muted">${esc(ctName(t.ctId))}${t.ghiChu ? ' · ' + esc(t.ghiChu) : ''}</small>`, N(t.tien)], { s: t.doi + ' ' + ctName(t.ctId) + ' ' + t.ghiChu + ' ' + fmtDate(t.ngay) })).join('') +
     tr(['', 'TỔNG CỘNG', N(all.ung)], { cls: 'tot' }));
@@ -781,6 +827,10 @@ document.addEventListener('click', e => {
     case 'no-loai': noLoai = b.dataset.v; vNo(); break;
     case 'gop': formGop(b.dataset.ct); break;
     case 'do-gop': doGop(b.dataset.ct, b.dataset.g); break;
+    case 'gop-xem': gopView(id); break;
+    case 'gop-tach': gopTach(id); break;
+    case 'move': formMove(b.dataset.ct, id); break;
+    case 'do-move': doMove(b.dataset.ct); break;
     case 'kl-ct': klCt = b.dataset.ct; klQuery = ''; break;
     case 'clear': {
       const f = b.dataset.for;

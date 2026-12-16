@@ -313,7 +313,7 @@ function jobItem(h, opts = {}) {
     <div class="t"><span>${hl(h.ten, opts.q)}</span><span>${fmt(ttHM(h))}</span></div>
     <div class="s">${h.kl ? `<span>${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ</span>` : ''}
     ${opts.showCT ? `<span class="chip b">${esc(ctName(h.ctId))}</span>` : ''}
-    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}</button>`;
+    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}</button>${h.gop && h.gop.length ? `<button class="gop-link" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục — bấm xem chi tiết từng hạng mục, vị trí</button>` : ''}`;
 }
 function advItem(t, opts = {}) {
   const [y, m, d] = (t.ngay || '').split('-');
@@ -337,11 +337,11 @@ function vHome() {
     <div id="homeBody">
       <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><div><b>Bấm để hỏi bằng giọng nói</b><span>Ví dụ: “Đội anh Hùng còn bao nhiêu tiền?”</span></div></button>
       ${has ? moneyBox(all, 'Tổng hợp toàn công ty') + `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
-        : `<div class="muted center" style="margin:0 0 12px">Chưa có dữ liệu — bấm <b>Nhập từ Excel</b> hoặc <b>Thêm công trình</b> bên dưới.</div>`}
+        : `<div class="muted center" style="margin:0 0 12px">Chưa có dữ liệu — bấm <b>Thêm công trình</b> bên dưới, hoặc nhập file Excel ở mục <b>Thêm</b>.</div>`}
       ${homeDebt()}
       <div class="qa">
         <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
-        <button data-act="import"><span class="ic c3">${ic('excel')}</span>Nhập từ Excel</button>
+        <button data-act="add-hm"><span class="ic c3">${ic('plus')}</span>Nhập công việc</button>
         <button data-act="add-ct"><span class="ic c2">${ic('build')}</span>Thêm công trình</button>
         <button data-act="go" data-to="bc"><span class="ic c4">${ic('report')}</span>Báo cáo</button>
         <button data-act="go" data-to="no"><span class="ic c5">${ic('bell')}</span>Tra công nợ</button>
@@ -410,7 +410,7 @@ function vCT(id) {
     ${c.han ? `<div class="card" style="padding:12px 16px">${ic('bell')} <b>${esc(hanText(c))}</b> ${hanChip(c)}</div>` : ''}
     <div class="sec-title">Công việc giao khoán <small>${fmt(s.giao)}</small></div>
     ${jobs.map(h => jobItem(h)).join('') || '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
-    ${jobs.length > 1 ? `<div class="btns"><button class="btn ghost" data-act="gop" data-ct="${id}">${ic('merge')} Gộp công việc</button><a class="btn ghost" href="#kl" data-act="kl-ct" data-ct="${id}">${ic('ruler')} Tổng khối lượng</a></div>` : ''}
+    ${jobs.length ? `<div class="btns">${jobs.length > 1 ? `<button class="btn ghost" data-act="gop" data-ct="${id}">${ic('merge')} Gộp công việc</button>` : ''}${DB.ct.length > 1 ? `<button class="btn ghost" data-act="move" data-ct="${id}">${ic('up')} Chuyển sang CT khác</button>` : ''}<a class="btn ghost" href="#kl" data-act="kl-ct" data-ct="${id}">${ic('ruler')} Tổng khối lượng</a></div>` : ''}
     <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
     ${advs.map(t => advItem(t)).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
     <div class="btns mt"><button class="btn ghost" data-act="edit-ct" data-id="${id}">${ic('edit')} Sửa tên</button><button class="btn danger-ghost" data-act="del-ct" data-id="${id}">${ic('trash')} Xoá</button></div>`;
@@ -593,12 +593,14 @@ function formCT(id) {
 
 /* --------- Form: công việc giao khoán --------- */
 const UNITS = ['m2', 'm3', 'm', 'md', 'tấn', 'cái', 'công', 'rọ', 'm3 rọ', 'km', 'tim'];
+let lastHmCt = '';
 function formHM(ctId, id) {
   const h = id ? DB.hm.find(x => x.id === id) : null;
   if (h) ctId = h.ctId;
   const jobNames = [...new Set(DB.hm.map(x => x.ten))];
   openSheet(h ? 'Sửa công việc' : 'Thêm công việc giao khoán',
-    ctSelect(ctId) +
+    ctSelect(ctId) + (h && DB.ct.length > 1 ? '<div class="hint muted" style="margin:-8px 2px 12px">Nhập nhầm công trình? Chọn lại công trình đúng ở trên rồi bấm Lưu để chuyển sang.</div>' : '') +
+    (h && h.gop ? `<div class="note b">Dòng này gộp từ ${h.gop.length} hạng mục. <button type="button" class="linkbtn" data-act="gop-xem" data-id="${h.id}">Xem chi tiết</button></div>` : '') +
     fld('ten', 'Tên công việc', h ? h.ten : '', { req: true, list: 'dlJob', ph: 'Ví dụ: Láng nhựa' }) + dlist('dlJob', jobNames) +
     `<div class="row2">${fld('kl', 'Khối lượng', h && h.kl ? String(h.kl).replace('.', ',') : '', { dec: true, ph: '0' })}${fld('dv', 'Đơn vị', h ? h.dv : '', { list: 'dlUnit', ph: 'm2' })}</div>` + dlist('dlUnit', UNITS) +
     fld('dg', 'Đơn giá khoán (đồng)', h && h.dg ? fmtN(h.dg) : '', { money: true, ph: '0' }) +
@@ -610,8 +612,10 @@ function formHM(ctId, id) {
       if (!d.ctId) { toast('Hãy chọn công trình'); return false; }
       const rec = { ctId: d.ctId, ten: d.ten.trim(), kl: parseNum(d.kl), dv: d.dv.trim(), dg: parseNum(d.dg), tt: parseNum(d.tt), doi: d.doi.trim(), ghiChu: d.ghiChu.trim() };
       if (!rec.ten) return false;
+      const moved = h && h.ctId !== rec.ctId;
       if (h) Object.assign(h, rec); else DB.hm.push(Object.assign({ id: uid() }, rec));
-      save(); render(); toast(h ? 'Đã lưu công việc' : 'Đã thêm công việc');
+      lastHmCt = rec.ctId;
+      save(); render(); toast(moved ? `Đã chuyển công việc sang “${ctName(rec.ctId)}”` : h ? 'Đã lưu công việc' : `Đã thêm công việc vào “${ctName(rec.ctId)}”`);
     }, { del: h ? 'del-hm' : '', delId: id });
 }
 
@@ -692,7 +696,9 @@ document.addEventListener('click', e => {
       }
       break;
     }
-    case 'add-hm': formHM(b.dataset.ct); break;
+    case 'add-hm':
+      if (!DB.ct.length) { toast('Hãy thêm công trình trước'); formCT(); break; }
+      formHM(b.dataset.ct || (ctById(lastHmCt) ? lastHmCt : (DB.ct.length === 1 ? DB.ct[0].id : ''))); break;
     case 'edit-hm': formHM(null, id); break;
     case 'del-hm': if (confirm(`Chuyển công việc này vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashOne('hm', id); save(); closeSheet(); render(); toast('Đã chuyển vào thùng rác', id); } break;
     case 'add-tu':
@@ -909,6 +915,7 @@ function applyImport(mode, dry) {
     if (j.ghiChu !== undefined) rec.ghiChu = j.ghiChu;
     let ex = j.id && !used.has(j.id) ? DB.hm.find(h => h.id === j.id) : null;
     if (!ex) ex = DB.hm.find(h => pre.has(h.id) && !used.has(h.id) && !idsInFile.has(h.id) && h.ctId === rec.ctId && sameName(h.ten, j.ten) && sameName(h.doi, j.doi));
+    if (rec.ghiChu !== undefined) rec.ghiChu = stripGopNote(rec.ghiChu);
     if (ex) { if (changed(ex, rec)) { Object.assign(ex, rec); st.upd++; } used.add(ex.id); }
     else { const n = Object.assign({ id: uid() }, rec); DB.hm.push(n); used.add(n.id); st.add++; }
   });
@@ -1017,7 +1024,7 @@ function exportReport() {
     jobs.forEach((h, k) => {
       const er = r + 1, both = h.kl && h.dg;
       D.row(r, [[k + 1, ST.tdC], [h.ten, ST.td], [h.kl || '', ST.tdN, zKL(h.kl)], [h.dv || '', ST.tdC], [h.dg || '', ST.tdN, ZM],
-        [both ? { f: `ROUND(C${er}*E${er},0)`, v: ttHM(h) } : ttHM(h), ST.tdN, ZM], [h.doi || '', ST.tdC], [h.ghiChu || '', ST.td], [h.id, ST.hid]]);
+        [both ? { f: `ROUND(C${er}*E${er},0)`, v: ttHM(h) } : ttHM(h), ST.tdN, ZM], [h.doi || '', ST.tdC], [hmNote(h), ST.td], [h.id, ST.hid]]);
       r++;
     });
   });
@@ -1271,8 +1278,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const CHANGELOG = [
+  { v: '1.7.0', d: '16/12/2026', notes: ['Trang chủ: nút Nhập công việc (chọn công trình, hạng mục, khối lượng, đơn vị, đơn giá, đội trưởng)', 'Gộp công việc giữ lại chi tiết từng hạng mục, từng vị trí: bấm “Xem chi tiết” để xem, có thể tách ra như cũ', 'Báo cáo, tổng hợp chỉ hiện dòng đã gộp', 'Chuyển công việc nhập nhầm sang công trình khác (chọn nhiều dòng một lúc, hoặc đổi công trình khi sửa)'] },
   { v: '1.6.0', d: '16/12/2026', notes: ['Nhập Excel cho chi phí chung, hoá đơn, tiền đã chuyển; sửa file báo cáo rồi nhập lại để cập nhật', 'File mẫu có thêm sheet Chi phí chung, Hoá đơn, Chuyển tiền', 'Hỏi giọng nói về chi phí chung, lương, hoá đơn, công nợ theo số ngày, khoản quá hạn', 'File Excel trình bày đẹp hơn: font Times New Roman, kẻ ô, cố định dòng tiêu đề, in A4 ngang vừa trang, đánh số trang, khối ký tên'] },
   { v: '1.5.0', d: '16/12/2026', notes: ['Báo cáo xem ngay trong máy, có ô tìm kiếm nhanh', 'Chi phí chung công ty: chi phí bên A, lương lái xe lái máy, lương văn phòng (lương tháng × số tháng), thêm loại chi phí tuỳ ý', 'Công nợ hoá đơn theo đơn vị: nhập hoá đơn sau thuế, tiền đã chuyển, tự trừ ra còn nợ', 'Thời hạn trả: cần trả trước ngày / có thể trả sau ngày (khoán, chi phí, hoá đơn)', 'Tra cứu công nợ cần trả trong N ngày tới, chi tiết từng người, từng đơn vị', 'Gộp công việc cùng đơn giá, cùng đội trưởng (đổi được tên)', 'Tra tổng khối lượng theo công trình và toàn bộ, kèm đơn giá, thành tiền', 'File Excel thêm các sheet: Chi phí chung, Hoá đơn, Công nợ, Khối lượng'] },
   { v: '1.4.0', d: '16/12/2026', notes: ['Báo cáo Excel trình bày đẹp, có công thức: sửa trong Excel thì số tổng hợp tự tính lại', 'Sửa file báo cáo rồi nhập lại: phần mềm tự cập nhật theo file (thêm, sửa, xoá vào thùng rác)', 'Ký hiệu công trình bằng STT số La Mã (I, II, III…) để nhập nhiều công trình một lúc', 'Bảng xem trước cho biết số dòng sẽ thêm, sửa, xoá'] },

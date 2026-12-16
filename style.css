@@ -375,3 +375,8 @@ body::before{background:
 .rt{font-size:.84rem}
 .rt th.n{text-align:right}
 .rt td:first-child{min-width:118px}
+.gop-link{display:flex;align-items:center;gap:8px;width:100%;margin:-6px 0 12px;padding:10px 14px;border:1px dashed rgba(255,255,255,.7);border-radius:0 0 14px 14px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:.9rem;text-align:left}
+.gop-link .i{flex:none}
+.linkbtn{border:0;background:none;color:var(--gold-l,#FFE2A6);font-weight:800;text-decoration:underline;padding:0;font-size:inherit}
+.mv-list{max-height:45vh;overflow:auto}
+.mv-list .chk{border-bottom:1px solid rgba(255,255,255,.15);padding:10px 0}
