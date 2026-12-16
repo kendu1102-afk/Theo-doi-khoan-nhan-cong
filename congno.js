@@ -358,7 +358,7 @@ function gopIds(ids, ten) {
   const list = ids.map(id => DB.hm.find(h => h.id === id)).filter(Boolean);
   const first = list[0];
   const parts = list.flatMap(h => h.gop && h.gop.length ? h.gop : [gopPart(h)]);
-  const kl = Math.round(list.reduce((a, h) => a + (+h.kl || 0), 0) * 1000) / 1000;
+  const kl = Math.round(list.reduce((a, h) => a + (+h.kl || 0), 0) * 1e6) / 1e6;
   const drop = new Set(list.slice(1).map(h => h.id));
   DB.hm = DB.hm.filter(h => !drop.has(h.id));
   Object.assign(first, { ten, kl, tt: 0, gop: parts, ghiChu: '' });
@@ -388,7 +388,7 @@ function gopView(id) {
         if (dg) g.dg = dg;
         g.tt = g.kl && g.dg ? round(g.kl * g.dg) : g.tt;
       });
-      Object.assign(h, { ten, dg, kl: Math.round(h.gop.reduce((a, g) => a + (+g.kl || 0), 0) * 1000) / 1000, tt: 0, u: Date.now() });
+      Object.assign(h, { ten, dg, kl: Math.round(h.gop.reduce((a, g) => a + (+g.kl || 0), 0) * 1e6) / 1e6, tt: 0, u: Date.now() });
       save(); render(); toast(`Đã lưu “${ten}”: ${fmtKL(h.kl)} ${h.dv || ''} = ${fmt(ttHM(h))}`);
     }, { noFocus: true });
   const f = $('#sheetForm');
@@ -398,7 +398,7 @@ function gopView(id) {
     const dg = parseNum(f.dg.value); let kl = 0, tt = 0;
     h.gop.forEach((g, k) => { const q = parseNum(f['p_kl_' + k].value), gdg = dg || g.dg, t = q && gdg ? round(q * gdg) : (q ? 0 : round(g.tt)); kl += q; tt += t;
       f.querySelector(`.gtt[data-k="${k}"]`).textContent = '= ' + fmt(t); });
-    $("#gopOut").innerHTML = `Cộng khối lượng: <b>${fmtKL(Math.round(kl * 1000) / 1000)} ${dv}</b><br>Thành tiền: <b>${fmt(tt)}</b> <small>(đơn giá ${fmtN(dg)} đ)</small>`;
+    $("#gopOut").innerHTML = `Cộng khối lượng: <b>${fmtKL(Math.round(kl * 1e6) / 1e6)} ${dv}</b><br>Thành tiền: <b>${fmt(tt)}</b> <small>(đơn giá ${fmtN(dg)} đ)</small>`;
   };
   f.addEventListener('input', calc); calc();
 }
@@ -1068,3 +1068,35 @@ window.addEventListener('popstate', () => {
   // Bước lùi không đổi trang, không có gì để đóng (lớp cũ đã tự đóng) → lùi tiếp để một lần bấm là về trang trước
   if (same) history.back();
 });
+
+/* ===== Gộp ngay từ màn Sửa công việc: chỉ các việc cùng công trình, cùng đơn giá/đơn vị/đội ===== */
+const gopCands = h => (h && h.kl && h.dg) ? DB.hm.filter(x => x.id !== h.id && x.ctId === h.ctId && x.kl && x.dg && gopKey(x) === gopKey(h)) : [];
+function gopBtnHTML(h) {
+  const c = gopCands(h); if (!c.length) return '';
+  return `<button type="button" class="btn block gop-from" data-act="gop-from" data-id="${h.id}" style="margin:-4px 0 14px">${ic('merge')} Gộp với công việc khác (${c.length} việc cùng đơn giá ${fmtN(h.dg)} đ/${esc(h.dv || '')})</button>`;
+}
+window.gopBtnHTML = gopBtnHTML;
+function gopFrom(id) {
+  const h = DB.hm.find(x => x.id === id); const c = gopCands(h); if (!c.length) return;
+  const row = (x, on) => `<label class="chk gf-row"><input type="checkbox" name="gf" value="${x.id}" ${on ? 'checked disabled' : ''}><span><b>${esc(x.ten)}</b><br><small>${fmtKL(x.kl)} ${esc(x.dv || '')} = ${fmt(ttHM(x))}${x.gop ? ` · đã gộp ${x.gop.length} hạng mục` : ''}</small></span></label>`;
+  openSheet('Gộp với công việc khác', `<div class="note b">Chỉ hiện công việc cùng công trình, cùng đơn giá <b>${fmtN(h.dg)} đ/${esc(h.dv || '')}</b>${h.doi ? `, cùng đội <b>${esc(h.doi)}</b>` : ''}.<br><small>Tích các dòng muốn gộp vào dòng đang sửa.</small></div>
+    <div class="gf-list">${row(h, true)}${c.map(x => row(x, false)).join('')}</div>
+    <div class="fld" style="margin-top:12px"><label for="gfTen">Tên công việc sau khi gộp</label><input id="gfTen" name="gfTen" value="${esc(h.ten)}" placeholder="Gõ tên chung, VD: Xếp rọ đá"></div>
+    <div class="calc" id="gfOut" style="display:block"></div>`, (d, f) => {
+      const ids = [...f.querySelectorAll('input[name=gf]:checked:not([disabled])')].map(x => x.value);
+      if (!ids.length) { toast('Hãy tích ít nhất 1 công việc để gộp'); return false; }
+      const ten = (d.gfTen || '').trim(); if (!ten) { toast('Hãy nhập tên công việc'); return false; }
+      gopIds([h.id, ...ids], ten); return false;
+    }, { ok: `${ic('merge')} Gộp các dòng đã chọn`, noFocus: true });
+  const f = $('#sheetForm');
+  const upd = () => {
+    const ids = [...f.querySelectorAll('input[name=gf]:checked')].map(x => x.value);
+    const L = DB.hm.filter(x => ids.includes(x.id));
+    const kl = Math.round(L.reduce((a, x) => a + (+x.kl || 0), 0) * 1e6) / 1e6;
+    if (ids.length > 1) f.gfTen.value = f.gfTen.dataset.touched ? f.gfTen.value : (gopTenChung(L) || h.ten);
+    $('#gfOut').innerHTML = `Gộp <b>${ids.length}</b> dòng: <b>${fmtKL(kl)} ${esc(h.dv || '')}</b><br>Thành tiền: <b>${fmt(L.reduce((a, x) => a + ttHM(x), 0))}</b>`;
+  };
+  f.gfTen.addEventListener('input', () => { f.gfTen.dataset.touched = 1; });
+  f.addEventListener('change', upd); upd();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="gop-from"]'); if (b) gopFrom(b.dataset.id); });

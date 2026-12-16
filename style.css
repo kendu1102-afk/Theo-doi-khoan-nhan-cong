@@ -447,3 +447,8 @@ body::before{background:
 
 #gopOut{display:block;line-height:1.5}
 #gopOut b{white-space:nowrap}
+
+.gf-list{display:flex;flex-direction:column;gap:8px}
+.sheet .gf-row{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;color:#fff}
+.sheet .gf-row input{width:24px;height:24px;flex:none;margin-top:2px;accent-color:var(--ok)}
+.sheet .gf-row small{opacity:.85}
