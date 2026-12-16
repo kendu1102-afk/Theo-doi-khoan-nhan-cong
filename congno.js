@@ -1211,9 +1211,15 @@ function treemapLayout(items, x, y, w, h, out) {
 function mkChart(title, items, o = {}) {
   items = items.filter(x => tot1(x) > 0);
   if (!items.length) return '';
-  const comp = !!o.comp, names = (o.names || []).filter(Boolean);
-  const ser = comp ? [{ n: '', c: '#0B4F8A' }] : (names.length > 1 ? [{ n: names[0], c: SER_C[0] }, { n: names[1], c: SER_C[1] }] : [{ n: names[0] || '', c: '#0B4F8A' }]);
+  let comp = !!o.comp; const names = (o.names || []).filter(Boolean);
+  let ser = comp ? [{ n: '', c: '#0B4F8A' }] : (names.length > 1 ? [{ n: names[0], c: SER_C[0] }, { n: names[1], c: SER_C[1] }] : [{ n: names[0] || '', c: '#0B4F8A' }]);
   const type = o.type || chartType() || (comp ? 'donut' : 'hbar');
+  // Biểu đồ cơ cấu (tròn, treemap…) không có 2 phần "đã trả/còn": tách mỗi mục thành 2 lát để không bị gộp thành tổng
+  if (!comp && ser.length > 1 && ['pie', 'donut', 'treemap', 'pareto', 'waterfall'].includes(type)) {
+    const sp = [];
+    items.forEach(x => x.v.forEach((v, k) => { if (v > 0) sp.push({ l: x.l + ' – ' + ser[k].n, v: [v], href: x.href }); }));
+    items = sp; ser = [{ n: '', c: '#0B4F8A' }]; comp = true;
+  }
   const keepOrder = type === 'line' || type === 'area';
   if (!keepOrder) items = items.slice().sort((a, b) => tot1(b) - tot1(a));
   const cap = type === 'radar' ? 8 : (type === 'pie' || type === 'donut') ? 7 : (o.max || 12);
