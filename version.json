@@ -1,1 +1,1 @@
-{ "version": "1.9.7", "notes": ["Trang chủ bỏ nút micro trên cùng; tra công nợ theo ngày đến hạn"] }
+{ "version": "1.9.8", "notes": ["Tra công nợ: bỏ bộ lọc ngày, tổng khớp trang chính"] }

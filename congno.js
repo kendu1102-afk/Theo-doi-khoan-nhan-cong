@@ -256,34 +256,30 @@ function homeDebt() {
     <div class="stat"><span class="k"><b>Tổng cộng</b></span><span class="v bad">${fmt(tot)}</span></div>
     ${soon ? `<div class="note" style="margin:10px 0 0">${ic('bell')} Đến hạn trong 7 ngày tới (kể cả quá hạn): <b>${fmt(soon)}</b> — bấm để xem</div>` : ''}</a>`;
 }
-let noDays = 30, noNoHan = true, noLoai = 'all', noQuery = '', noFilOpen = false;
+let noDays = null, noLoai = 'all', noQuery = '';
 function vNo() {
   topbar('Tra cứu công nợ', 'Các khoản cần phải trả', true);
-  const LB = { all: 'Tất cả', khoan: 'Khoán', cp: 'Chi phí', hd: 'Hoá đơn' };
-  app.innerHTML = `<details class="nofil" ${noFilOpen ? 'open' : ''}><summary>Bộ lọc: trong <b>${noDays} ngày</b> tới · ${LB[noLoai]}${noNoHan ? ' · gồm chưa đặt hạn' : ''}</summary>
-    <div class="card">
-      <div class="fld" style="margin-bottom:8px"><label for="noDays">Cần trả trong bao nhiêu ngày tới?</label>
-      <input id="noDays" type="number" inputmode="numeric" min="0" value="${noDays}" placeholder="Số ngày"></div>
-      <div class="picks" style="margin:0 0 10px">${[7, 15, 30, 60, 90].map(n => `<button type="button" data-act="no-days" data-v="${n}" class="${n === noDays ? 'on' : ''}">${n} ngày</button>`).join('')}</div>
-      <label class="chk"><input type="checkbox" id="noNoHan" ${noNoHan ? 'checked' : ''}> Gồm cả khoản chưa đặt hạn trả</label></div>
-    <div class="seg seg4">${[['all', 'Tất cả'], ['khoan', 'Khoán'], ['cp', 'Chi phí'], ['hd', 'Hoá đơn']].map(([k, l]) => `<button class="${noLoai === k ? 'on' : ''}" data-act="no-loai" data-v="${k}">${l}</button>`).join('')}</div>
-    </details>
+  app.innerHTML = `<div class="seg seg4" style="margin-bottom:10px">${[['all', 'Tất cả'], ['khoan', 'Khoán'], ['cp', 'Chi phí'], ['hd', 'Hoá đơn']].map(([k, l]) => `<button class="${noLoai === k ? 'on' : ''}" data-act="no-loai" data-v="${k}">${l}</button>`).join('')}</div>
     ${searchBox('qno', noQuery, 'Tìm người, đơn vị, công trình…', true)}
     <div id="nores">${noResults()}</div>`;
 }
 function noResults() {
-  const lim = noDays;
   const k = nd(noQuery);
-  const L = debtLines().filter(x => (noLoai === 'all' || x.loai === noLoai) && (x.han ? daysTo(x.han) <= lim : noNoHan) && (!k || nd(x.ai + ' ' + x.noiDung).includes(k)));
+  const L = debtLines().filter(x => (noLoai === 'all' || x.loai === noLoai) && (noDays == null || (x.han && daysTo(x.han) <= noDays)) && (!k || nd(x.ai + ' ' + x.noiDung).includes(k)));
   const groups = [];
   L.forEach(x => { let g = groups.find(y => y.loai === x.loai && sameName(y.ai, x.ai)); if (!g) groups.push(g = { ai: x.ai, loai: x.loai, lines: [], tien: 0 }); g.lines.push(x); g.tien += x.tien; });
   groups.sort((a, b) => b.tien - a.tien);
-  const tot = L.reduce((a, x) => a + x.tien, 0);
-  const by = t => L.filter(x => x.loai === t).reduce((a, x) => a + x.tien, 0);
+  const lsum = L.reduce((a, x) => a + x.tien, 0);
+  const G = sumGroups(), gk = { khoan: 'kh', cp: 'cp', hd: 'hd' };
+  const homeTot = G.filter(g => noLoai === 'all' || g.k === gk[noLoai]).reduce((a, g) => a + g.con, 0);
+  const filt = !!(k || noDays != null);
+  const tot = filt ? lsum : homeTot;
+  const diff = !filt ? homeTot - lsum : 0;
   const over = L.filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).reduce((a, x) => a + x.tien, 0);
-  const lim2 = new Date(Date.parse(todayISO()) + lim * DAY_MS).toISOString().slice(0, 10);
-  return `<div class="notot"><div><small>Tổng cần trả đến ${fmtDate(lim2)}</small><b>${fmt(tot)}</b></div><span>${L.length} khoản${over ? ` · <em>quá hạn ${fmtShort(over)}</em>` : ''}</span></div>
-    ${dateGroups(L) || emptyBox('bell', 'Không có khoản nào', `Không có công nợ cần trả trong ${lim} ngày tới${noNoHan ? '' : ' (chưa tính các khoản chưa đặt hạn)'}.`)}
+  return `<div class="notot"><div><small>Tổng cần trả${filt ? ' (đang lọc)' : ''}</small><b>${fmt(tot)}</b></div><span>${L.length} khoản${over ? ` · <em>quá hạn ${fmtShort(over)}</em>` : ''}</span></div>
+    ${noDays != null ? `<button type="button" class="chip" data-act="no-clear" style="margin:0 0 8px">Đang lọc trong ${noDays} ngày tới — bỏ lọc ✕</button>` : ''}
+    ${Math.abs(diff) > 0 ? `<div class="hint muted" style="margin:0 0 8px">Số này khớp “Còn phải trả” ngoài màn hình chính; ${diff < 0 ? `đã trừ ${fmt(-diff)} tạm ứng/trả vượt` : `còn ${fmt(diff)} chưa chia vào danh sách bên dưới`}.</div>` : ''}
+    ${dateGroups(L) || emptyBox('bell', 'Không có khoản nào', 'Không có công nợ phù hợp.')}
     ${chartsNo(L)}
     <div class="hint muted center" style="margin-bottom:12px">Đặt thời hạn trả: khoán ở “Sửa” từng công việc; chi phí, hoá đơn ở từng khoản.</div>`;
 }
@@ -890,7 +886,7 @@ function voiceExtra(q, u) {
   if (/qua han|tre han|tre hen/.test(t)) {
     const L = debtLines().filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).sort((a, b) => b.tien - a.tien);
     const tot = L.reduce((a, x) => a + x.tien, 0);
-    noDays = 0; noNoHan = false; noLoai = 'all'; noQuery = '';
+    noDays = 0; noLoai = 'all'; noQuery = '';
     return { text: L.length ? `Có ${L.length} khoản đã quá hạn trả, tổng ${mw(tot)}. ${L.slice(0, 3).map(x => `${x.ai} ${mw(x.tien)}, quá hạn ${-daysTo(x.han)} ngày`).join('; ')}${L.length > 3 ? '; và các khoản khác' : ''}.` : 'Không có khoản nào quá hạn trả.',
       rows: L.length ? [['Tổng quá hạn', tot, 'bad']] : null, link: 'no', label: 'Xem công nợ' };
   }
@@ -904,7 +900,7 @@ function voiceExtra(q, u) {
     const all = debtLines();
     const L = days == null ? all : all.filter(x => x.han && daysTo(x.han) <= days);
     const tot = L.reduce((a, x) => a + x.tien, 0);
-    noDays = days == null ? 30 : days; noNoHan = days == null; noLoai = 'all'; noQuery = '';
+    noDays = days; noLoai = 'all'; noQuery = '';
     const lim = days == null ? '' : fmtDate(new Date(Date.parse(todayISO()) + days * DAY_MS).toISOString().slice(0, 10));
     const head = days == null ? 'Tổng công nợ phải trả' : `Công nợ có hạn trả trong ${days} ngày tới, đến ngày ${lim},`;
     return { text: `${head} là ${mw(tot)}: khoán nhân công ${mw(sumBy(L, 'khoan'))}, chi phí chung ${mw(sumBy(L, 'cp'))}, hoá đơn ${mw(sumBy(L, 'hd'))}.${days != null ? ' Chưa tính các khoản chưa đặt hạn.' : ''}`,
@@ -962,7 +958,7 @@ document.addEventListener('click', e => {
     case 'add-ck': formCK({ dv: b.dataset.dv }); break;
     case 'edit-ck': formCK({}, id); break;
     case 'del-ck': if (confirm(`Chuyển lần chuyển tiền này vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashOne('ck', id); save(); closeSheet(); render(); toast('Đã chuyển vào thùng rác', id); } break;
-    case 'no-days': noDays = +b.dataset.v; vNo(); break;
+    case 'no-clear': noDays = null; vNo(); break;
     case 'no-loai': noLoai = b.dataset.v; vNo(); break;
     case 'gop': formGop(b.dataset.ct); break;
     case 'do-gop': doGop(b.dataset.ct, b.dataset.g); break;
@@ -1020,12 +1016,10 @@ document.addEventListener('input', e => {
   if (t.id === 'qkl') { klQuery = t.value; liveList('klres', klResults); }
   if (t.id === 'qcp') { cpQuery = t.value; liveList('cplist', cpListHTML); }
   if (t.id === 'qhd') { hdQuery = t.value; liveList('hdlist', hdListHTML); }
-  if (t.id === 'noDays') { noDays = Math.max(0, parseInt(t.value, 10) || 0); document.querySelectorAll('[data-act="no-days"]').forEach(x => x.classList.toggle('on', +x.dataset.v === noDays)); liveList('nores', noResults); }
   if (t.form && t.form.id === 'sheetForm' && (t.name === 'luong' || t.name === 'thang')) { const o = $('#cpOut'); if (o) o.textContent = fmt(parseNum(t.form.luong.value) * parseNum(t.form.thang.value)); }
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'noNoHan') { noNoHan = t.checked; liveList('nores', noResults); }
   if (t.id === 'klCt') { klCt = t.value; liveList('klres', klResults); }
 });
 
@@ -1401,4 +1395,3 @@ function seeResults(id) {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && RES_OF[e.target.id]) { e.preventDefault(); seeResults(e.target.id); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="see-res"]'); if (b) seeResults(b.dataset.for); });
 
-document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('nofil')) noFilOpen = e.target.open; }, true);

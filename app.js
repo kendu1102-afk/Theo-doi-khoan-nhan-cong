@@ -1287,8 +1287,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.7';
+const APP_VERSION = '1.9.8';
 const CHANGELOG = [
+  { v: '1.9.8', d: '16/12/2026', notes: ['Tra công nợ: bỏ bộ lọc số ngày; “Tổng cần trả” khớp số “Còn phải trả” ngoài màn hình chính'] },
   { v: '1.9.7', d: '16/12/2026', notes: ['Trang chủ: bỏ nút micro trên cùng (đã có thanh “Hỏi bằng giọng nói” bên dưới)'] },
   { v: '1.9.6', d: '16/12/2026', notes: ['Tra công nợ: đầu trang hiện các ngày đến hạn trả, bấm vào từng ngày mới xổ ra các khoản phải trả; bộ lọc thu gọn'] },
   { v: '1.9.5', d: '16/12/2026', notes: ['Chọn kiểu biểu đồ ngay trong Thêm → Cài đặt: thanh ngang, cột đứng, tròn, vành khuyên, đường, vùng, treemap, thác nước, mạng nhện (radar), Pareto — có xem trước'] },
