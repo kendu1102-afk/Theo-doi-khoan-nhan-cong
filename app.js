@@ -1279,8 +1279,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const CHANGELOG = [
+  { v: '1.8.1', d: '16/12/2026', notes: ['Gộp công việc: ô tên chỉ gợi ý phần chữ chung của các dòng (bỏ lý trình), không chung thì để trống cho anh tự gõ'] },
   { v: '1.8.0', d: '16/12/2026', notes: ['Trang chủ: nút hỏi giọng nói thu gọn', 'Tổng hợp toàn công ty gồm Tổng chi phí (nhân công khoán, chi phí chung, lương, hoá đơn), Đã trả / tạm ứng, Còn phải trả', 'Bấm từng dòng tổng để xem chi tiết từng khoản theo công trình, loại chi phí, người nhận, đơn vị hoá đơn'] },
   { v: '1.7.1', d: '16/12/2026', notes: ['Trang công trình: nút “Chọn nhiều” để tích chọn nhiều công việc một lúc rồi chuyển sang công trình khác, gộp hoặc xoá', 'Ô lọc nhanh công việc trong công trình (gõ lý trình như KM297, tên đội…) và nút chọn tất cả đang hiện'] },
   { v: '1.7.0', d: '16/12/2026', notes: ['Trang chủ: nút Nhập công việc (chọn công trình, hạng mục, khối lượng, đơn vị, đơn giá, đội trưởng)', 'Gộp công việc giữ lại chi tiết từng hạng mục, từng vị trí: bấm “Xem chi tiết” để xem, có thể tách ra như cũ', 'Báo cáo, tổng hợp chỉ hiện dòng đã gộp', 'Chuyển công việc nhập nhầm sang công trình khác (chọn nhiều dòng một lúc, hoặc đổi công trình khi sửa)'] },

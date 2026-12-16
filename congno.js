@@ -330,7 +330,7 @@ function formGop(ctId) {
   openSheet('Gộp công việc', `<div class="note b">Các công việc cùng <b>đội trưởng</b>, cùng <b>đơn giá</b>, cùng <b>đơn vị tính</b> có thể gộp thành 1 dòng (cộng khối lượng). Bỏ chọn dòng không muốn gộp, sửa tên công việc sau khi gộp nếu cần.</div>
     ${gs.map((a, i) => `<div class="gop" data-g="${i}"><div class="gop-h">${esc(a[0].doi || 'Chưa giao đội')} · ${fmtN(a[0].dg)} đ/${esc(a[0].dv || '')}</div>
       ${a.map(h => `<label class="chk"><input type="checkbox" name="g${i}" value="${h.id}" checked> ${esc(h.ten)} — <b>${fmtKL(h.kl)} ${esc(h.dv || '')}</b> = ${fmt(ttHM(h))}</label>`).join('')}
-      <div class="fld" style="margin:10px 0 8px"><label for="gten${i}">Tên công việc sau khi gộp</label><input id="gten${i}" value="${esc([...new Set(a.map(h => h.ten.trim()))].join(', '))}"></div>
+      <div class="fld" style="margin:10px 0 8px"><label for="gten${i}">Tên công việc sau khi gộp</label><input id="gten${i}" value="${esc(gopTenChung(a))}" placeholder="Gõ tên chung, VD: Xếp rọ đá"></div>
       <button type="button" class="btn ok block" data-act="do-gop" data-g="${i}" data-ct="${ctId}">${ic('merge')} Gộp các dòng đã chọn</button></div>`).join('')}`, null, { noFocus: true });
 }
 // Dòng gộp giữ lại chi tiết từng hạng mục gốc trong h.gop (để xem lại hoặc tách ra như cũ)
@@ -338,6 +338,14 @@ const gopPart = h => ({ id: h.id, ten: h.ten, kl: +h.kl || 0, dv: h.dv || '', dg
 const gopNote = h => h.gop && h.gop.length ? 'Gộp từ: ' + h.gop.map(g => `${g.ten} ${fmtKL(g.kl)} ${g.dv}${g.ghiChu ? ' (' + g.ghiChu + ')' : ''}`.replace(/\s+/g, ' ').trim()).join('; ') : '';
 const hmNote = h => [h.ghiChu, gopNote(h)].filter(Boolean).join(' · ');
 const stripGopNote = t => String(t || '').replace(/\s*·?\s*Gộp từ:.*$/, '').trim();
+/* Tên gợi ý khi gộp: chỉ giữ các chữ đầu giống nhau ở mọi dòng, bỏ phần lý trình trong ngoặc */
+function gopTenChung(list) {
+  const W = list.map(h => (h.ten || '').replace(/\([^)]*\)/g, ' ').replace(/[,;:\-–—]+\s*$/, '').trim().split(/\s+/).filter(Boolean));
+  if (!W.length) return '';
+  const out = [];
+  for (let k = 0; k < W[0].length; k++) { const w = W[0][k]; if (W.every(x => x[k] && nd(x[k]) === nd(w))) out.push(w); else break; }
+  return out.join(' ').replace(/[,;:\-–—]+$/, '').trim();
+}
 function doGop(ctId, i) {
   const box = document.querySelector(`.gop[data-g="${i}"]`);
   const ids = [...box.querySelectorAll('input[type=checkbox]:checked')].map(x => x.value);
@@ -426,7 +434,7 @@ function selMove() {
 function selGop() {
   const list = DB.hm.filter(h => sel.has(h.id));
   openSheet(`Gộp ${list.length} công việc`, `<div class="note b">${list.map(h => `${esc(h.ten)} — <b>${fmtKL(h.kl)} ${esc(h.dv || '')}</b>`).join('<br>')}<br>Đội ${esc(list[0].doi || '')} · ${fmtN(list[0].dg)} đ/${esc(list[0].dv || '')}</div>
-    <div class="fld"><label for="selGopTen">Tên công việc sau khi gộp</label><input id="selGopTen" value="${esc([...new Set(list.map(h => h.ten.trim()))].join(', '))}"></div>
+    <div class="fld"><label for="selGopTen">Tên công việc sau khi gộp</label><input id="selGopTen" value="${esc(gopTenChung(list))}" placeholder="Gõ tên chung, VD: Xếp rọ đá"></div>
     <button type="button" class="btn ok block" data-act="sel-gop-ok">${ic('merge')} Gộp</button>`, null);
 }
 
