@@ -318,7 +318,6 @@ function vHome() {
         <button data-act="import"><span class="ic c3">${ic('excel')}</span>Nhập từ Excel</button>
         <button data-act="add-ct"><span class="ic c2">${ic('build')}</span>Thêm công trình</button>
         <button data-act="report"><span class="ic c4">${ic('report')}</span>Xuất báo cáo</button>
-        <button data-act="template"><span class="ic c1">${ic('down')}</span>Tải file mẫu</button>
         <button data-act="sync-btn"><span class="ic c2">${ic('cloud')}</span>Đồng bộ Drive</button>
       </div>
       ${has ? homeTop() : ''}
@@ -1054,8 +1053,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 const CHANGELOG = [
+  { v: '1.2.3', d: '16/12/2026', notes: ['Bỏ ô “Tải file mẫu” ở trang chủ (vẫn có trong mục Thêm)'] },
   { v: '1.2.2', d: '16/12/2026', notes: ['Trang chủ gọn hơn: bỏ khung hướng dẫn khi chưa có dữ liệu'] },
   { v: '1.2.1', d: '16/12/2026', notes: ['Chuyển nút tải file mẫu và tải file Excel lên vào mục Thêm cho trang chủ gọn hơn'] },
   { v: '1.2.0', d: '16/12/2026', notes: ['Thùng rác: công trình, công việc, tạm ứng bị xoá được giữ 7 ngày, khôi phục được', 'Nút “Hoàn tác” ngay sau khi xoá', 'Quá 7 ngày tự xoá vĩnh viễn; thùng rác cũng đồng bộ qua Google Drive'] },
