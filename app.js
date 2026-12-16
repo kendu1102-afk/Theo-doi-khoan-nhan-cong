@@ -748,7 +748,6 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.id === 'q') e.target.blur();
   if (e.key === 'Escape') { if (!$('#voice').hidden) closeVoice(); else closeSheet(); }
 });
 
@@ -1288,8 +1287,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.3';
+const APP_VERSION = '1.9.4';
 const CHANGELOG = [
+  { v: '1.9.4', d: '16/12/2026', notes: ['Ô tìm kiếm: bấm phím Tìm trên bàn phím sẽ đóng bàn phím và cuộn tới kết quả', 'Báo cáo: khi tìm kiếm ẩn biểu đồ, có nút “Tìm thấy N dòng — bấm để xem”'] },
   { v: '1.9.3', d: '16/12/2026', notes: ['Đổi tên phần mềm thành “Theo dõi chi phí công trình”'] },
   { v: '1.9.2', d: '16/12/2026', notes: ['Trang chủ: đổi vị trí và tên các nút — Nhập chi phí chung, Nhập hoá đơn, Xem báo cáo, Tra công nợ', 'Bật biểu đồ: có biểu đồ ở cả danh sách công trình, trong từng công trình, danh sách đội trưởng, từng đội trưởng, tạm ứng, từng đơn vị hoá đơn, khối lượng'] },
   { v: '1.9.1', d: '16/12/2026', notes: ['Mục Thêm → Cài đặt → “Dùng biểu đồ”: bật thì trang chủ, báo cáo, công nợ, khối lượng, chi phí chung, hoá đơn hiển thị kèm biểu đồ tròn / cột; tắt thì hiển thị như cũ', 'Cài đặt này lưu riêng trên từng máy'] },

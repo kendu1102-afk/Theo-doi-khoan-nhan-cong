@@ -575,7 +575,8 @@ function filterReport(q) {
     rows.filter(r => r.dataset.g && r.hidden && rows.some(c => c.dataset.p === r.dataset.g && !c.hidden)).forEach(r => { r.hidden = false; });
     sc.hidden = !!k && !n; total += n;
   });
-  const hint = $('#bcHint'); if (hint) hint.textContent = k ? (total ? `Tìm thấy ${total} dòng` : `Không có dòng nào chứa “${q}”`) : '';
+  const hint = $('#bcHint'); if (hint) hint.innerHTML = k ? (total ? `<button type="button" class="see-res" data-act="see-res" data-for="qbc">Tìm thấy ${total} dòng — bấm để xem ↓</button>` : `Không có dòng nào chứa “${esc(q)}”`) : '';
+  const ch = $('#bcCharts'); if (ch) ch.hidden = !!k;
 }
 
 /* ================== XUẤT EXCEL: CÁC SHEET THÊM ================== */
@@ -1266,3 +1267,16 @@ function settingsHTML() {
 }
 window.settingsHTML = settingsHTML;
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="tog-charts"]'); if (!b) return; setPref('charts', !chartsOn()); render(); toast(chartsOn() ? 'Đã bật biểu đồ' : 'Đã tắt biểu đồ'); });
+
+/* ===== Phím "Tìm" trên bàn phím / nút "Xem": đóng bàn phím và cuộn tới bảng kết quả ===== */
+const RES_OF = { q: '#qres', qbc: '#bcBody', qno: '#nores', qkl: '#klres', qcp: '#cplist', qhd: '#hdlist', qct: '#ctlist', qdt: '#dtlist', qjob: '#jlist' };
+function seeResults(id) {
+  const inp = document.getElementById(id); if (inp) inp.blur();
+  let el = $(RES_OF[id] || '');
+  if (id === 'qbc') el = [...document.querySelectorAll('#bcBody .rsec')].find(x => !x.hidden) || el;
+  if (id === 'q' && (!el || !el.innerHTML.trim())) el = $('#homeBody');
+  if (!el) return;
+  setTimeout(() => { el.style.scrollMarginTop = '150px'; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && RES_OF[e.target.id]) { e.preventDefault(); seeResults(e.target.id); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="see-res"]'); if (b) seeResults(b.dataset.for); });
