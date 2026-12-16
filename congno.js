@@ -398,7 +398,7 @@ function gopView(id) {
     const dg = parseNum(f.dg.value); let kl = 0, tt = 0;
     h.gop.forEach((g, k) => { const q = parseNum(f['p_kl_' + k].value), gdg = dg || g.dg, t = q && gdg ? round(q * gdg) : (q ? 0 : round(g.tt)); kl += q; tt += t;
       f.querySelector(`.gtt[data-k="${k}"]`).textContent = '= ' + fmt(t); });
-    $('#gopOut').innerHTML = `Cộng: <b>${fmtKL(Math.round(kl * 1000) / 1000)} ${dv}</b> × ${fmtN(dg)} đ = <b>${fmt(tt)}</b>`;
+    $("#gopOut").innerHTML = `Cộng khối lượng: <b>${fmtKL(Math.round(kl * 1000) / 1000)} ${dv}</b><br>Thành tiền: <b>${fmt(tt)}</b> <small>(đơn giá ${fmtN(dg)} đ)</small>`;
   };
   f.addEventListener('input', calc); calc();
 }
