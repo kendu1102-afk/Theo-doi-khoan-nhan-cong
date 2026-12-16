@@ -209,3 +209,20 @@ mark{background:#FFE08A;color:inherit;border-radius:3px;padding:0 1px}
   .stat .v{text-align:left}
   .qa{grid-template-columns:repeat(4,1fr)}
 }
+
+/* Đồng bộ & cập nhật */
+.tb-btn{position:relative}
+.tb-btn .dot{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#FF5A4F;border:2px solid #0B4F8A}
+svg.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.upd-bar{position:fixed;left:10px;right:10px;bottom:calc(80px + var(--safe-b));z-index:45;max-width:700px;margin:0 auto;background:#1B2430;color:#fff;border-radius:18px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);animation:up .25s ease-out}
+.upd-bar svg.i{width:28px;height:28px;color:#FFC46B}
+.upd-bar .bd{flex:1;min-width:0}
+.upd-bar b{display:block;font-size:1rem}
+.upd-bar span{font-size:.82rem;opacity:.85}
+.upd-bar button{border:0;background:var(--acc);color:#fff;font-weight:800;border-radius:12px;min-height:50px;padding:0 16px;font-size:1rem;flex:none}
+.step{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.step .num{width:36px;height:36px;border-radius:50%;background:var(--pri);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.qa{grid-template-columns:1fr 1fr}
+@media (min-width:600px){.qa{grid-template-columns:repeat(3,1fr)}}
+.topbar .tb-btn{min-width:46px;padding:0 8px}

@@ -19,7 +19,24 @@
 | Hỏi bằng giọng nói | Nút cam “Bấm để hỏi bằng giọng nói” hoặc micro góc trên |
 | Sao lưu / khôi phục dữ liệu | Tab Thêm |
 
+## Đồng bộ nhiều máy qua Google Drive
+Dữ liệu lưu tại *Google Drive › Khoán nhân công › du_lieu_khoan_nhan_cong.json*, mỗi ngày thêm 1 bản `sao_luu_YYYY-MM-DD.json`.
+Các máy đăng nhập **cùng một tài khoản Google**. Khi đồng bộ, dữ liệu được **gộp theo từng dòng** (dòng sửa sau cùng được giữ, dòng xoá ở máy nào thì xoá ở mọi máy), nên nhiều máy cùng nhập không đè mất của nhau.
+Tự đồng bộ khi mở phần mềm và vài giây sau mỗi lần sửa. Phiên đăng nhập Google hết hạn sau khoảng 1 giờ: biểu tượng đám mây hiện chấm đỏ, bấm vào là đăng nhập lại và đồng bộ.
+
+### Tạo mã kết nối Google (làm 1 lần, khoảng 10 phút)
+1. Vào https://console.cloud.google.com → tạo Project mới (vd `Khoan nhan cong`).
+2. *APIs & Services → Library* → tìm **Google Drive API** → **Enable**.
+3. *APIs & Services → OAuth consent screen* (Google Auth Platform): User type **External**, tên ứng dụng, email hỗ trợ. Ở mục *Data access / Scopes* thêm `.../auth/drive.file`. Ở *Audience* bấm **Publish app** (In production). Quyền `drive.file` không cần Google duyệt; khi đăng nhập có thể hiện màn hình “Google chưa xác minh ứng dụng”, bấm *Nâng cao → Tiếp tục*.
+4. *Credentials → Create credentials → OAuth client ID* → loại **Web application** → *Authorized JavaScript origins* thêm `https://kendu1102-afk.github.io` → **Create**.
+5. Sao chép **Client ID** (dạng `xxxx.apps.googleusercontent.com`, không phải mật khẩu). Dán vào `config.js` (mục `googleClientId`) để mọi máy dùng chung, hoặc dán trong Tab Thêm → Đồng bộ trên từng máy.
+
+## Cập nhật phiên bản
+Khi phát hành bản mới: tăng `APP_VERSION` và thêm `CHANGELOG` trong `app.js`, sửa `version.json`, sửa `VERSION` trong `sw.js`. Máy đang mở phần mềm sẽ thấy thanh **“Có phiên bản mới — Cập nhật”**; sau khi cập nhật hiện bảng **“Có gì mới”**.
+
 ## Mẫu file Excel
+Bấm **Tải file mẫu** trong phần mềm (file `mau/Mau_giao_khoan.xlsx`, có kẻ khung, tô màu dòng công trình, công thức Thành tiền). Sửa mẫu: chỉnh `tools/tao_file_mau.py` rồi chạy `python3 tools/tao_file_mau.py`.
+
 Sheet giao khoán, dòng tiêu đề: `Hạng mục | Khối lượng | Đơn vị | Đơn giá | Thành tiền | Đội trưởng`.
 - Dòng chỉ có tên, ví dụ `Công trình A`, là **tên công trình**; các dòng phía dưới là công việc của công trình đó.
 - Có thể dùng thêm cột `Công trình` thay cho cách chia nhóm trên.
@@ -37,7 +54,7 @@ Trước khi nhập, app hiện bảng xem trước để kiểm tra. Có 2 các
 - “Tìm bê tông kè”
 
 ## Lưu ý dữ liệu
-Dữ liệu lưu **trên chính điện thoại** (không gửi lên máy chủ nào). Xoá dữ liệu trình duyệt hoặc đổi máy sẽ mất, nên **sao lưu hằng tuần** (Tab Thêm → Sao lưu) và gửi file qua Zalo/Email để cất giữ. Mỗi điện thoại có dữ liệu riêng, không tự đồng bộ giữa các máy.
+Dữ liệu lưu trên điện thoại và (nếu bật đồng bộ) trên Google Drive của bạn — không qua máy chủ nào khác. Chưa bật đồng bộ thì nên **sao lưu hằng tuần** (Tab Thêm → Sao lưu).
 
 ## Kỹ thuật
 HTML/CSS/JS thuần, không cần cài đặt hay build. Đọc/ghi Excel bằng SheetJS (`lib/`). Giọng nói dùng Web Speech API (`vi-VN`). `sw.js` cho phép chạy khi mất mạng. Khi sửa code, tăng `VERSION` trong `sw.js` để điện thoại nhận bản mới.

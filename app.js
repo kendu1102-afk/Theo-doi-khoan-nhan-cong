@@ -12,10 +12,38 @@ function loadDB() {
   } catch (e) { /* dữ liệu hỏng: bắt đầu mới */ }
   return { ct: [], hm: [], tu: [], phone: {} };
 }
-function save() {
-  DB.updated = new Date().toISOString();
-  localStorage.setItem(KEY, JSON.stringify(DB));
+/* Mỗi dòng dữ liệu có u = thời điểm sửa cuối; dòng bị xoá ghi vào DB.del — để gộp dữ liệu giữa các máy */
+const COLS = ['ct', 'hm', 'tu'];
+function stripU(r) { const { u, ...rest } = r; return JSON.stringify(rest); }
+function snapshot(d) {
+  const m = {};
+  COLS.forEach(k => (d[k] || []).forEach(r => { m[k + ':' + r.id] = stripU(r); }));
+  Object.keys(d.phone || {}).forEach(p => { m['ph:' + p] = d.phone[p]; });
+  return m;
 }
+let SNAP = snapshot(DB);
+function persist() { localStorage.setItem(KEY, JSON.stringify(DB)); }
+function save() {
+  const now = Date.now();
+  DB.del = DB.del || {}; DB.phoneU = DB.phoneU || {}; DB.phone = DB.phone || {};
+  const seen = new Set();
+  COLS.forEach(k => DB[k].forEach(r => {
+    const key = k + ':' + r.id; seen.add(key);
+    if (SNAP[key] !== stripU(r)) { r.u = now; delete DB.del[r.id]; }
+  }));
+  Object.keys(DB.phone).forEach(p => { const key = 'ph:' + p; seen.add(key); if (SNAP[key] !== DB.phone[p]) DB.phoneU[p] = now; });
+  Object.keys(SNAP).forEach(key => {
+    if (seen.has(key)) return;
+    const [k, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    if (k === 'ph') DB.phoneU[id] = now; else DB.del[id] = now;
+  });
+  SNAP = snapshot(DB);
+  DB.updated = new Date(now).toISOString();
+  persist();
+  if (window.onDataSaved) window.onDataSaved();
+}
+// Bộ dữ liệu trống nhưng giữ lại sổ xoá (để máy khác cũng xoá theo khi đồng bộ)
+const freshDB = (extra = {}) => Object.assign({ ct: [], hm: [], tu: [], phone: {}, del: DB.del || {}, phoneU: DB.phoneU || {} }, extra);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const round = n => Math.round((+n || 0));
 
@@ -125,6 +153,10 @@ const IC = {
   phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z"/>',
   report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   shield: '<path d="M12 2l8 3v6c0 5-3.5 9.5-8 11-4.5-1.5-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  cloud: '<path d="M7 18h10.5a4.5 4.5 0 00.5-8.97A6 6 0 006.2 10.1 4 4 0 007 18z"/>',
+  cloudOk: '<path d="M7 18h10.5a4.5 4.5 0 00.5-8.97A6 6 0 006.2 10.1 4 4 0 007 18z"/><path d="M9.5 13.5l2 2 3.5-3.5"/>',
+  cloudOff: '<path d="M7 18h10.5a4.5 4.5 0 00.5-8.97A6 6 0 006.2 10.1 4 4 0 007 18z"/><path d="M12 10v3M12 15.5h.01"/>',
+  sync: '<path d="M20 11a8 8 0 00-14.3-4.9L4 8M4 13a8 8 0 0014.3 4.9L20 16"/><path d="M4 4v4h4M20 20v-4h-4"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k] || ''}</svg>`;
@@ -146,9 +178,10 @@ function go(h) { location.hash = h; }
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
 function topbar(title, sub, back) {
+  const cloud = `<button class="tb-btn" id="syncChip" data-act="sync-btn" aria-label="Đồng bộ Google Drive">${window.syncChipHTML ? syncChipHTML() : ic('cloud')}</button>`;
   $('#topbar').innerHTML = back
-    ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1><button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
-    : `<div class="logo">KNC</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1><button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
+    ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
+    : `<div class="logo">KNC</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
 }
 function tabbar(p) {
   const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
@@ -232,12 +265,14 @@ function vHome() {
       <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><div><b>Bấm để hỏi bằng giọng nói</b><span>Ví dụ: “Đội anh Hùng còn bao nhiêu tiền?”</span></div></button>
       ${has ? moneyBox(all, 'Tổng hợp toàn công ty') + `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
         : emptyBox('excel', 'Chưa có dữ liệu', 'Hãy tải file Excel giao khoán lên, hoặc thêm công trình bằng tay.',
-          `<div class="btns one mt"><button class="btn acc block" data-act="import">${ic('up')} Tải file Excel lên</button><button class="btn ghost block" data-act="add-ct">${ic('plus')} Thêm công trình bằng tay</button><button class="btn light block" data-act="demo">Dùng thử dữ liệu mẫu</button></div>`)}
+          `<div class="btns one mt"><button class="btn ok block" data-act="template">${ic('down')} 1. Tải file Excel mẫu về điền</button><button class="btn acc block" data-act="pick-file">${ic('up')} 2. Tải file đã điền lên</button><button class="btn ghost block" data-act="add-ct">${ic('plus')} Thêm công trình bằng tay</button><button class="btn light block" data-act="demo">Dùng thử dữ liệu mẫu</button></div>`)}
       <div class="qa">
         <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
         <button data-act="import"><span class="ic c3">${ic('excel')}</span>Nhập từ Excel</button>
         <button data-act="add-ct"><span class="ic c2">${ic('build')}</span>Thêm công trình</button>
         <button data-act="report"><span class="ic c4">${ic('report')}</span>Xuất báo cáo</button>
+        <button data-act="template"><span class="ic c1">${ic('down')}</span>Tải file mẫu</button>
+        <button data-act="sync-btn"><span class="ic c2">${ic('cloud')}</span>Đồng bộ Drive</button>
       </div>
       ${has ? homeTop() : ''}
     </div>`;
@@ -349,13 +384,15 @@ function vTU() {
 function vMore() {
   topbar('Dữ liệu & tiện ích', DB.updated ? 'Cập nhật ' + new Date(DB.updated).toLocaleString('vi-VN') : '');
   app.innerHTML = `
+    <div class="sec-title">Đồng bộ giữa các máy</div>
+    <div id="syncPanel">${window.syncPanelHTML ? syncPanelHTML() : ''}</div>
     <div class="sec-title">Nhập dữ liệu</div>
-    <button class="item" data-act="import"><div class="av" style="background:var(--acc-l);color:#C25E0F">${ic('up')}</div><div class="bd"><div class="t">Tải file Excel lên</div><div class="s">Nhập nhanh công trình, công việc, đơn giá, đội trưởng, tạm ứng</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="pick-file"><div class="av" style="background:var(--acc-l);color:#C25E0F">${ic('up')}</div><div class="bd"><div class="t">Tải file Excel lên</div><div class="s">Nhập nhanh công trình, công việc, đơn giá, đội trưởng, tạm ứng</div></div>${ic('chev', 'chev')}</button>
     <button class="item" data-act="template"><div class="av" style="background:var(--ok-l);color:var(--ok)">${ic('excel')}</div><div class="bd"><div class="t">Tải file Excel mẫu</div><div class="s">Điền theo mẫu rồi tải lên lại</div></div>${ic('chev', 'chev')}</button>
     <div class="sec-title">Báo cáo</div>
     <button class="item" data-act="report"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Xuất báo cáo Excel</div><div class="s">Tổng hợp công trình, đội trưởng, chi tiết, tạm ứng</div></div>${ic('chev', 'chev')}</button>
     <div class="sec-title">An toàn dữ liệu</div>
-    <div class="note b">${ic('shield')} Dữ liệu lưu ngay trên điện thoại này. Nên <b>sao lưu</b> mỗi tuần và gửi file qua Zalo/Email để cất giữ, hoặc để chuyển sang máy khác.</div>
+    <div class="note b">${ic('shield')} Dữ liệu lưu trên điện thoại này. Nếu chưa bật đồng bộ Google Drive, nên <b>sao lưu</b> mỗi tuần và gửi file qua Zalo/Email để cất giữ.</div>
     <button class="item" data-act="backup"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('down')}</div><div class="bd"><div class="t">Sao lưu dữ liệu</div><div class="s">Tải về 1 file .json</div></div>${ic('chev', 'chev')}</button>
     <button class="item" data-act="restore"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('up')}</div><div class="bd"><div class="t">Khôi phục từ bản sao lưu</div><div class="s">Chọn file .json đã sao lưu</div></div>${ic('chev', 'chev')}</button>
     <button class="item" data-act="wipe"><div class="av" style="background:var(--bad-l);color:var(--bad)">${ic('trash')}</div><div class="bd"><div class="t" style="color:var(--bad)">Xoá toàn bộ dữ liệu</div><div class="s">Cẩn thận: không lấy lại được nếu chưa sao lưu</div></div></button>
@@ -366,7 +403,7 @@ function vMore() {
       <p><b>3. Tạm ứng:</b> chọn đội trưởng, công trình, gõ số tiền. Ứng dụng tự trừ ra số còn phải trả.</p>
       <p style="margin-bottom:0"><b>4. Hỏi giọng nói:</b> bấm nút micro, nói ví dụ “công trình A đã tạm ứng bao nhiêu”, “đội anh Hùng còn lại bao nhiêu”, “tổng công ty còn nợ bao nhiêu”.</p>
     </div>
-    <div class="muted center" style="margin:14px 0">Phiên bản 1.0</div>`;
+    <button class="item" data-act="whats-new"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('info')}</div><div class="bd"><div class="t">Phiên bản ${APP_VERSION}</div><div class="s">Xem có gì mới</div></div>${ic('chev', 'chev')}</button>`;
 }
 
 /* ================== BẢNG NHẬP (SHEET) ================== */
@@ -506,7 +543,7 @@ function formDT(name) {
       const k = nd(name);
       DB.hm.forEach(h => { if (nd(h.doi) === k) h.doi = nn; });
       DB.tu.forEach(t => { if (nd(t.doi) === k) t.doi = nn; });
-      delete DB.phone[k];
+      delete DB.phone[k]; // save() tự ghi nhận việc xoá
       if (d.sdt.trim()) DB.phone[nd(nn)] = d.sdt.trim();
       save(); toast('Đã lưu');
       if (nd(nn) !== k) go('dt/' + encodeURIComponent(nn)); else render();
@@ -554,13 +591,16 @@ document.addEventListener('click', e => {
       break;
     }
     case 'tuf': tuFilter = b.dataset.v; render(); break;
-    case 'import': $('#fileExcel').value = ''; $('#fileExcel').click(); break;
+    case 'import': importGuide(); break;
+    case 'pick-file': closeSheet(); $('#fileExcel').value = ''; $('#fileExcel').click(); break;
+    case 'do-update': doUpdate(); break;
+    case 'whats-new': showWhatsNew(true); break;
     case 'template': downloadTemplate(); break;
     case 'report': exportReport(); break;
     case 'backup': backup(); break;
     case 'restore': $('#fileBackup').value = ''; $('#fileBackup').click(); break;
     case 'wipe':
-      if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này?') && confirm('Chắc chắn chưa? Hãy sao lưu trước nếu cần.')) { DB = { ct: [], hm: [], tu: [], phone: {} }; save(); toast('Đã xoá toàn bộ'); go('home'); render(); }
+      if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này?') && confirm('Chắc chắn chưa? Hãy sao lưu trước nếu cần.')) { DB = freshDB(); save(); toast('Đã xoá toàn bộ'); go('home'); render(); }
       break;
     case 'demo': loadDemo(); break;
     case 'do-import': applyImport(b.dataset.mode); break;
@@ -689,7 +729,7 @@ function showImportPreview(res, fname) {
 }
 function applyImport(mode) {
   const res = pendingImport; if (!res) return;
-  if (mode === 'replace') { if (!confirm('Xoá hết dữ liệu cũ và thay bằng file này?')) return; DB = { ct: [], hm: [], tu: [], phone: DB.phone || {} }; }
+  if (mode === 'replace') { if (!confirm('Xoá hết dữ liệu cũ và thay bằng file này?')) return; DB = freshDB({ phone: DB.phone || {} }); }
   const idOf = name => {
     let c = DB.ct.find(x => sameName(x.ten, name));
     if (!c) { c = { id: uid(), ten: name, ghiChu: '' }; DB.ct.push(c); }
@@ -716,26 +756,19 @@ function applyImport(mode) {
   go('home'); render();
 }
 function styleSheet(ws, widths) { ws['!cols'] = widths.map(w => ({ wch: w })); return ws; }
+function importGuide() {
+  openSheet('Nhập dữ liệu từ Excel', `
+    <div class="step"><span class="num">1</span><div><b>Tải file mẫu về điền</b><div class="muted">Điền tên công trình, công việc, khối lượng, đơn giá, đội trưởng theo đúng cột của mẫu. Có thể dùng file Excel sẵn có nếu cùng tên cột.</div></div></div>
+    <button type="button" class="btn ok block" data-act="template">${ic('down')} Tải file Excel mẫu</button>
+    <div class="step mt"><span class="num">2</span><div><b>Chọn file đã điền để tải lên</b><div class="muted">Ứng dụng sẽ cho xem trước, kiểm tra xong mới nhập.</div></div></div>
+    <button type="button" class="btn acc block" data-act="pick-file">${ic('up')} Chọn file Excel đã điền</button>`, null);
+}
 function downloadTemplate() {
-  const X = XL(); if (!X) return;
-  const a = [
-    ['Hạng mục', 'Khối lượng', 'Đơn vị', 'Đơn giá', 'Thành tiền', 'Đội trưởng'],
-    ['Công trình A', '', '', '', '', ''],
-    ['Láng nhựa', 1200, 'm2', 25000, { f: 'B3*D3' }, 'Nguyễn Văn Hùng'],
-    ['Bê tông kè', 85.5, 'm3', 450000, { f: 'B4*D4' }, 'Nguyễn Văn Hùng'],
-    ['Bê tông lề', 40, 'm3', 420000, { f: 'B5*D5' }, 'Trần Văn Nam'],
-    ['Xếp rọ đá', 60, 'rọ', 180000, { f: 'B6*D6' }, 'Trần Văn Nam'],
-    ['Công trình B', '', '', '', '', ''],
-    ['Láng nhựa', 900, 'm2', 25000, { f: 'B8*D8' }, 'Lê Văn Bình'],
-    ['Bê tông kè', 50, 'm3', 450000, { f: 'B9*D9' }, 'Nguyễn Văn Hùng'],
-  ];
-  const ws = X.utils.aoa_to_sheet(a);
-  const t = [['Ngày', 'Đội trưởng', 'Công trình', 'Số tiền', 'Ghi chú'], [new Date(), 'Nguyễn Văn Hùng', 'Công trình A', 20000000, 'Tạm ứng đợt 1']];
-  const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, styleSheet(ws, [26, 12, 8, 12, 14, 22]), 'Giao khoan');
-  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(t, { cellDates: true }), [12, 22, 20, 14, 20]), 'Tam ung');
-  X.writeFile(wb, 'Mau_giao_khoan.xlsx');
-  toast('Đã tải file mẫu — xem trong mục Tải xuống');
+  // File mẫu dựng sẵn có định dạng (khung, màu, công thức) — tạo bằng tools/tao_file_mau.py
+  const a = document.createElement('a');
+  a.href = 'mau/Mau_giao_khoan.xlsx'; a.download = 'Mau_giao_khoan.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Đang tải file mẫu — xem trong mục Tải xuống của máy');
 }
 function exportReport() {
   const X = XL(); if (!X) return;
@@ -777,12 +810,13 @@ $('#fileBackup').addEventListener('change', async e => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.ct) || !Array.isArray(d.hm) || !Array.isArray(d.tu)) throw new Error('File không đúng định dạng sao lưu');
     if (!confirm(`Khôi phục ${d.ct.length} công trình, ${d.hm.length} công việc, ${d.tu.length} tạm ứng?\nDữ liệu hiện tại sẽ bị thay thế.`)) return;
-    DB = Object.assign({ phone: {} }, d); save(); toast('Đã khôi phục'); go('home'); render();
+    const del = Object.assign({}, DB.del || {}, d.del || {});
+    DB = Object.assign(freshDB(), d, { del }); save(); toast('Đã khôi phục'); go('home'); render();
   } catch (err) { toast('Lỗi: ' + err.message); }
 });
 function loadDemo() {
   const A = uid(), B = uid();
-  DB = {
+  DB = freshDB({
     ct: [{ id: A, ten: 'Công trình A', ghiChu: 'Dữ liệu mẫu' }, { id: B, ten: 'Công trình B', ghiChu: 'Dữ liệu mẫu' }],
     hm: [
       { id: uid(), ctId: A, ten: 'Láng nhựa', kl: 1200, dv: 'm2', dg: 25000, doi: 'Nguyễn Văn Hùng' },
@@ -798,7 +832,7 @@ function loadDemo() {
       { id: uid(), doi: 'Lê Văn Bình', ctId: B, tien: 10000000, ngay: todayISO(), ghiChu: '' },
     ],
     phone: {},
-  };
+  });
   save(); toast('Đã nạp dữ liệu mẫu'); render();
 }
 
@@ -940,8 +974,58 @@ function answer(q) {
   speak(text.replace(/"/g, ''));
 }
 
+/* ================== PHIÊN BẢN & CẬP NHẬT ================== */
+// Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
+const APP_VERSION = '1.1.0';
+const CHANGELOG = [
+  { v: '1.1.0', d: '16/12/2026', notes: ['Đồng bộ dữ liệu giữa các máy qua Google Drive (tự gộp, không đè mất dữ liệu)', 'Mỗi ngày tự lưu 1 bản sao lưu lên Google Drive', 'Nút “Tải file mẫu” ngay ở trang chủ; nhập Excel có hướng dẫn 2 bước', 'Tự báo khi có phiên bản mới'] },
+  { v: '1.0.0', d: '16/12/2026', notes: ['Phiên bản đầu tiên: công trình, đội trưởng, tạm ứng, nhập/xuất Excel, hỏi bằng giọng nói'] },
+];
+const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+function showWhatsNew(all) {
+  const seen = localStorage.getItem('knc_seen') || '0';
+  const list = all ? CHANGELOG : CHANGELOG.filter(c => cmpVer(c.v, seen) > 0);
+  openSheet(all ? 'Lịch sử cập nhật' : `Đã cập nhật lên phiên bản ${APP_VERSION}`,
+    `${all ? '' : '<div class="note b">Phần mềm vừa được cập nhật. Dữ liệu của bạn vẫn giữ nguyên.</div>'}` +
+    list.map(c => `<div class="card" style="box-shadow:none;border:1px solid var(--line)"><b>Phiên bản ${c.v}</b> <span class="muted">· ${c.d}</span><ul style="margin:8px 0 0;padding-left:20px">${c.notes.map(n => `<li style="margin-bottom:4px">${esc(n)}</li>`).join('')}</ul></div>`).join(''),
+    () => { }, { ok: 'Đã hiểu', cls: '', noFocus: true });
+  localStorage.setItem('knc_seen', APP_VERSION);
+}
+function checkWhatsNew() {
+  let seen = localStorage.getItem('knc_seen');
+  if (!seen) { seen = DB.ct.length ? '1.0.0' : APP_VERSION; localStorage.setItem('knc_seen', seen); }
+  if (cmpVer(APP_VERSION, seen) > 0) showWhatsNew(false);
+}
+let lastCheck = 0;
+async function checkUpdate() {
+  if (!location.protocol.startsWith('http') || Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const v = await r.json();
+    if (v.version && cmpVer(v.version, APP_VERSION) > 0) showUpdateBanner(v);
+  } catch (e) { /* mất mạng: bỏ qua */ }
+}
+function showUpdateBanner(v) {
+  let el = $('#updBar');
+  if (!el) { el = document.createElement('div'); el.id = 'updBar'; el.className = 'upd-bar'; document.body.appendChild(el); }
+  el.innerHTML = `<div>${ic('info')}</div><div class="bd"><b>Có phiên bản mới ${esc(v.version)}</b><span>${esc((v.notes || [])[0] || 'Bấm cập nhật để dùng tính năng mới')}</span></div><button data-act="do-update">Cập nhật</button>`;
+}
+async function doUpdate() {
+  const b = $('#updBar button'); if (b) b.textContent = 'Đang tải…';
+  try {
+    if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update().catch(() => { });
+  } catch (e) { }
+  location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+
 /* ================== KHỞI ĐỘNG ================== */
 render();
+checkWhatsNew();
+setTimeout(checkUpdate, 1500);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
