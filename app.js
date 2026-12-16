@@ -1058,6 +1058,7 @@ function answer(q) {
 const APP_VERSION = '1.2.0';
 const CHANGELOG = [
   { v: '1.2.0', d: '16/12/2026', notes: ['Thùng rác: công trình, công việc, tạm ứng bị xoá được giữ 7 ngày, khôi phục được', 'Nút “Hoàn tác” ngay sau khi xoá', 'Quá 7 ngày tự xoá vĩnh viễn; thùng rác cũng đồng bộ qua Google Drive'] },
+  { v: '1.1.1', d: '16/12/2026', notes: ['Cài sẵn mã kết nối Google Drive, không cần dán trên từng máy', 'Thêm trang giới thiệu và chính sách quyền riêng tư'] },
   { v: '1.1.0', d: '16/12/2026', notes: ['Đồng bộ dữ liệu giữa các máy qua Google Drive (tự gộp, không đè mất dữ liệu)', 'Mỗi ngày tự lưu 1 bản sao lưu lên Google Drive', 'Nút “Tải file mẫu” ngay ở trang chủ; nhập Excel có hướng dẫn 2 bước', 'Tự báo khi có phiên bản mới'] },
   { v: '1.0.0', d: '16/12/2026', notes: ['Phiên bản đầu tiên: công trình, đội trưởng, tạm ứng, nhập/xuất Excel, hỏi bằng giọng nói'] },
 ];
