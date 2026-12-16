@@ -1,4 +1,4 @@
-/* Theo dõi khoán nhân công — ứng dụng chạy trên điện thoại, dữ liệu lưu trên máy */
+/* Theo dõi chi phí công trình — ứng dụng chạy trên điện thoại, dữ liệu lưu trên máy */
 'use strict';
 
 /* ================== DỮ LIỆU ================== */
@@ -255,7 +255,7 @@ function topbar(title, sub, back) {
   const cloud = `<button class="tb-btn" id="syncChip" data-act="sync-btn" aria-label="Đồng bộ Google Drive">${window.syncChipHTML ? syncChipHTML() : ic('cloud')}</button>`;
   $('#topbar').innerHTML = back
     ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
-    : `<div class="logo">KNC</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
+    : `<div class="logo">CP</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
 }
 function tabbar(p) {
   const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
@@ -331,7 +331,7 @@ function emptyBox(icon, title, text, btns = '') {
 /* ================== TRANG CHỦ ================== */
 function vHome() {
   const d = new Date();
-  topbar('Khoán nhân công', `Hôm nay ${d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}`);
+  topbar('Theo dõi chi phí công trình', `Hôm nay ${d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}`);
   const all = sumAll();
   const has = DB.ct.length > 0;
   app.innerHTML = `
@@ -1288,8 +1288,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '1.9.3';
 const CHANGELOG = [
+  { v: '1.9.3', d: '16/12/2026', notes: ['Đổi tên phần mềm thành “Theo dõi chi phí công trình”'] },
   { v: '1.9.2', d: '16/12/2026', notes: ['Trang chủ: đổi vị trí và tên các nút — Nhập chi phí chung, Nhập hoá đơn, Xem báo cáo, Tra công nợ', 'Bật biểu đồ: có biểu đồ ở cả danh sách công trình, trong từng công trình, danh sách đội trưởng, từng đội trưởng, tạm ứng, từng đơn vị hoá đơn, khối lượng'] },
   { v: '1.9.1', d: '16/12/2026', notes: ['Mục Thêm → Cài đặt → “Dùng biểu đồ”: bật thì trang chủ, báo cáo, công nợ, khối lượng, chi phí chung, hoá đơn hiển thị kèm biểu đồ tròn / cột; tắt thì hiển thị như cũ', 'Cài đặt này lưu riêng trên từng máy'] },
   { v: '1.9.0', d: '16/12/2026', notes: ['Thời hạn trả tiền khoán chuyển từ công trình sang từng công việc (Thêm / Sửa công việc)', 'Công nợ khoán tính theo hạn của từng công việc, tạm ứng trừ vào việc có hạn sớm nhất trước', 'Hạn đã đặt ở công trình cũ được tự chuyển xuống các công việc'] },

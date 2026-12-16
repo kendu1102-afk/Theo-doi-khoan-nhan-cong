@@ -1,11 +1,11 @@
-# Theo dõi khoán nhân công
+# Theo dõi chi phí công trình
 
 Ứng dụng chạy trên điện thoại để theo dõi tiền giao khoán nhân công theo **công trình** và **đội trưởng**, ghi **tạm ứng**, tính **còn phải trả**, có **hỏi bằng giọng nói tiếng Việt**.
 
 ## Cài lên điện thoại
 1. Mở link ứng dụng bằng **Chrome** (Android) hoặc **Safari** (iPhone).
 2. Android: menu ⋮ → *Thêm vào màn hình chính*. iPhone: nút Chia sẻ → *Thêm vào MH chính*.
-3. Mở từ biểu tượng **KNC** như một ứng dụng bình thường, dùng được cả khi mất mạng (riêng nhận giọng nói cần có mạng).
+3. Mở từ biểu tượng **Chi phí CT** như một ứng dụng bình thường, dùng được cả khi mất mạng (riêng nhận giọng nói cần có mạng).
 
 ## Chức năng
 | Chức năng | Ở đâu |

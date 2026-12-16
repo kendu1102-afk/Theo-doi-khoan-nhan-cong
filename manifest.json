@@ -1,7 +1,7 @@
 {
-  "name": "Theo dõi khoán nhân công",
-  "short_name": "Khoán NC",
-  "description": "Theo dõi giao khoán, tạm ứng và công nợ đội trưởng theo công trình",
+  "name": "Theo dõi chi phí công trình",
+  "short_name": "Chi phí CT",
+  "description": "Theo dõi chi phí công trình: giao khoán, tạm ứng, chi phí chung, hoá đơn, công nợ",
   "lang": "vi",
   "start_url": "./index.html#home",
   "scope": "./",
