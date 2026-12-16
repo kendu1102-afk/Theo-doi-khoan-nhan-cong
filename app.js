@@ -255,7 +255,7 @@ function topbar(title, sub, back) {
   const cloud = `<button class="tb-btn" id="syncChip" data-act="sync-btn" aria-label="Đồng bộ Google Drive">${window.syncChipHTML ? syncChipHTML() : ic('cloud')}</button>`;
   $('#topbar').innerHTML = back
     ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
-    : `<div class="logo">CP</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}${route().p === 'home' ? '' : `<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`}`;
+    : `${['ct', 'dt', 'tu'].includes(route().p) ? `<button class="tb-btn qp" data-act="quick-pick" aria-label="Chuyển nhanh sang mục khác"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : '<div class="logo">CP</div>'}<h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}${route().p === 'home' ? '' : `<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`}`;
 }
 function tabbar(p) {
   const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
@@ -528,10 +528,12 @@ function vMore() {
 
 /* ================== BẢNG NHẬP (SHEET) ================== */
 let sheetSubmit = null;
+let sheetConfirm = false, sheetTitle = '';
 function openSheet(title, body, onSubmit, opts = {}) {
   const el = $('#sheet');
   if (el.hidden && window.pushLayer) pushLayer();
   sheetSubmit = onSubmit;
+  sheetConfirm = !!onSubmit && /^(Sửa|Thêm|Nhập|Thông tin)/.test(title) && !/Excel/.test(title); sheetTitle = title;
   el.innerHTML = `<form class="sheet" id="sheetForm" autocomplete="off"><div class="grab"></div><h2>${esc(title)}<button type="button" class="x" data-act="close-sheet" aria-label="Đóng">${ic('x')}</button></h2>
     ${body}
     ${onSubmit ? `<button class="btn ${opts.cls || 'ok'} block" type="submit" style="margin-top:6px">${opts.ok || 'Lưu lại'}</button>` : ''}
@@ -547,7 +549,8 @@ $('#sheet').addEventListener('submit', e => {
   e.preventDefault();
   if (!sheetSubmit) return;
   const fd = Object.fromEntries(new FormData(e.target).entries());
-  if (sheetSubmit(fd, e.target) !== false) closeSheet();
+  const go = () => { if (sheetSubmit(fd, e.target) !== false) closeSheet(); };
+  if (window.cfmOn && cfmOn() && sheetConfirm) cfmSave(e.target, go); else go();
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 
@@ -1287,8 +1290,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.0.3';
+const APP_VERSION = '2.1.0';
 const CHANGELOG = [
+  { v: '2.1.0', d: '16/12/2026', notes: ['Công trình / Đội trưởng / Tạm ứng: thay biểu tượng góc trái bằng mũi tên ▾ chọn nhanh sang mục khác', 'Mỗi lần lưu có hộp thoại nhắc việc sắp làm với 2 nút Chấp nhận / Từ chối (tắt được ở Thêm → Cài đặt)'] },
   { v: '2.0.3', d: '16/12/2026', notes: ['Biểu đồ tròn tách đôi: bỏ cụm “đã ứng / còn phải trả” thừa ở tiêu đề'] },
   { v: '2.0.2', d: '16/12/2026', notes: ['Biểu đồ tròn/treemap: “Đã trả” và “Còn phải trả” thành hai biểu đồ riêng, không trộn chung một vòng tròn'] },
   { v: '2.0.1', d: '16/12/2026', notes: ['Biểu đồ tròn/treemap: tách “Đã trả” và “Còn phải trả” thành hai phần riêng (trước đây bị gộp thành tổng chi phí)'] },

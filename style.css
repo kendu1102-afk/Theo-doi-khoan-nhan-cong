@@ -539,3 +539,13 @@ body::before{background:
 .notot-note{color:#fff;font-style:italic;font-size:.95rem;line-height:1.45;margin:2px 2px 10px;text-shadow:0 1px 2px rgba(0,30,70,.45)}
 
 .selj.khoa{opacity:.45;filter:grayscale(.6)}
+
+.tb-btn.qp{width:52px;height:52px;flex:none;background:rgba(255,255,255,.22)}
+.qp-list .item{width:100%;text-align:left}.qp-list .chev{font-size:1.6rem;opacity:.6;margin-left:auto}
+.cfm{position:fixed;inset:0;z-index:9999;background:rgba(5,25,60,.6);display:flex;align-items:center;justify-content:center;padding:18px}
+.cfm-box{background:#fff;color:#1a2433;border-radius:20px;padding:20px 18px;width:100%;max-width:440px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.cfm-box h3{margin:0 0 8px;font-size:1.3rem;color:#0B4F8A}.cfm-box p{margin:0;font-size:1.05rem;line-height:1.45}
+.cfm-l{margin:10px 0;border:1px solid #dbe5f1;border-radius:12px;background:#f5f9ff;padding:6px 12px}
+.cfm-l div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e3ecf7;font-size:1rem}.cfm-l div:last-child{border:0}
+.cfm-l span{color:#5a6b80}.cfm-l b{text-align:right;word-break:break-word}
+.cfm-b{display:flex;gap:10px;margin-top:14px}.cfm-b .btn{flex:1;min-height:54px;font-size:1.1rem}

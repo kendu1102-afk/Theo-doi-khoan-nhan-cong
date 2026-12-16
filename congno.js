@@ -1089,6 +1089,7 @@ window.pushLayer = pushLayer;
 window.addEventListener('hashchange', () => { lastHash = location.hash; });
 window.addEventListener('popstate', () => {
   const same = location.hash === lastHash; lastHash = location.hash;
+  const cf = $('#cfm'); if (cf) { cf.remove(); return; }
   const sh = $('#sheet');
   if (sh && !sh.hidden) { closeSheet(); return; }
   if (selCt) { selCt = null; sel.clear(); if (same) render(); return; }
@@ -1380,6 +1381,7 @@ function settingsHTML() {
   const on = chartsOn(), cur = chartType();
   const sample = [{ l: 'Công trình A', v: [45e6, 51e6] }, { l: 'Công trình B', v: [10e6, 35e6] }, { l: 'Đột xuất Km201', v: [20e6, 15e6] }, { l: 'Km0-Km6', v: [8e6, 30e6] }, { l: 'Km285', v: [12e6, 9e6] }];
   return `<div class="sec-title">Cài đặt</div>
+    <button class="item" data-act="tog-cfm" role="switch" aria-checked="${cfmOn()}"><div class="av" style="background:#E6F4EA;color:#1B7A3E">${ic('cash')}</div><div class="bd"><div class="t">Hỏi xác nhận trước khi lưu</div><div class="s">${cfmOn() ? 'Đang bật — có hộp thoại Chấp nhận / Từ chối' : 'Đang tắt — lưu ngay'}</div></div></button>
     <button class="item" data-act="tog-charts" role="switch" aria-checked="${on}"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Dùng biểu đồ</div><div class="s">${on ? 'Đang bật: báo cáo, thống kê hiển thị kèm biểu đồ' : 'Đang tắt: hiển thị bảng số như bình thường'}</div></div><span class="sw ${on ? 'on' : ''}"><i></i></span></button>
     ${on ? `<div class="card ctypes"><h2>Chọn kiểu biểu đồ</h2>
       <div class="ctg">${CHART_TYPES.map(([k, n, ic2]) => `<button type="button" class="cty ${cur === k ? 'on' : ''}" data-act="pick-chart" data-v="${k}"><svg viewBox="0 0 28 28" fill="currentColor" stroke="currentColor">${ic2}</svg><span>${n}</span></button>`).join('')}</div>
@@ -1403,3 +1405,57 @@ function seeResults(id) {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && RES_OF[e.target.id]) { e.preventDefault(); seeResults(e.target.id); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="see-res"]'); if (b) seeResults(b.dataset.for); });
 
+
+/* ===== Hộp thoại xác nhận trước khi lưu: Chấp nhận / Từ chối ===== */
+const cfmOn = () => getPref().confirm !== false;
+window.cfmOn = cfmOn;
+function cfmRows(form) {
+  const rows = [];
+  [...form.elements].forEach(el => {
+    if (!el.name || el.type === 'hidden' || el.type === 'submit' || el.type === 'button' || el.type === 'file') return;
+    if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+    let v = el.tagName === 'SELECT' ? (el.value ? el.options[el.selectedIndex].text : '') : (el.type === 'checkbox' ? 'Có' : el.value);
+    v = (v || '').trim(); if (!v) return;
+    const lb = el.id && form.querySelector(`label[for="${el.id}"]`);
+    const t = lb ? lb.textContent.trim() : el.name;
+    if (el.dataset.money) v += ' đ'; else if (el.type === 'date') v = fmtDate(v);
+    rows.push([t, v]);
+  });
+  return rows.slice(0, 10);
+}
+function cfmSave(form, ok) {
+  const t = sheetTitle, edit = /^Sửa/.test(t);
+  const rows = cfmRows(form);
+  const d = document.createElement('div'); d.id = 'cfm'; d.className = 'cfm';
+  d.innerHTML = `<div class="cfm-box" role="dialog" aria-modal="true"><h3>Chuẩn bị thực hiện</h3>
+    <p>${edit ? 'Lưu thay đổi' : 'Ghi mới'}: <b>${esc(t.replace(/^(Sửa|Thêm|Nhập)(:| )\s*/, '') || t)}</b></p>
+    ${rows.length ? `<div class="cfm-l">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
+    <p class="muted" style="margin:8px 0 0">Anh/chị kiểm tra lại rồi bấm Chấp nhận để lưu vào phần mềm.</p>
+    <div class="cfm-b"><button type="button" class="btn ok" data-cfm="ok">Chấp nhận</button><button type="button" class="btn" data-cfm="no">Từ chối</button></div></div>`;
+  document.body.appendChild(d); pushLayer();
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-cfm]');
+    if (!b && e.target !== d) return;
+    d.remove();
+    if (b && b.dataset.cfm === 'ok') ok();
+  });
+  const okb = d.querySelector('[data-cfm="ok"]'); if (okb) okb.focus();
+}
+window.cfmSave = cfmSave;
+/* Mũi tên chọn nhanh ở thanh trên các tab Công trình / Đội trưởng / Tạm ứng */
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-act="quick-pick"]');
+  if (q) {
+    const p = route().p; let t, L;
+    if (p === 'ct') { t = 'Chuyển nhanh sang công trình'; L = DB.ct.map(c => ({ n: c.ten, s: DB.hm.filter(h => h.ctId === c.id).length + ' công việc', h: '#ct/' + c.id })); }
+    else if (p === 'dt') { t = 'Chuyển nhanh sang đội trưởng'; L = leaders().map(n => ({ n, s: fmtShort(sumDT(n).con) + ' còn phải trả', h: '#dt/' + encodeURIComponent(n) })); }
+    else { t = 'Tạm ứng của đội trưởng'; L = leaders().filter(n => DB.tu.some(x => sameName(x.doi, n))).map(n => ({ n, s: fmtShort(sumDT(n).ung) + ' đã ứng', h: '#dt/' + encodeURIComponent(n) })); }
+    openSheet(t, L.length ? `<div class="qp-list">${L.map(x => `<button type="button" class="item" data-act="qp-go" data-h="${esc(x.h)}"><div class="bd"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.s)}</div></div><span class="chev">›</span></button>`).join('')}</div>` : '<div class="note">Chưa có mục nào.</div>', null);
+    return;
+  }
+  const g = e.target.closest('[data-act="qp-go"]');
+  if (g) { closeSheet(); location.hash = g.dataset.h; }
+  const tg = e.target.closest('[data-act="tog-cfm"]');
+  if (tg) { setPref('confirm', !cfmOn()); render(); toast(cfmOn() ? 'Đã bật hỏi xác nhận trước khi lưu' : 'Đã tắt hỏi xác nhận'); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = $('#cfm'); if (d) d.remove(); } });
