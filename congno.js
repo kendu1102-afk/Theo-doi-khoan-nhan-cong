@@ -1216,7 +1216,8 @@ function mkChart(title, items, o = {}) {
   const type = o.type || chartType() || (comp ? 'donut' : 'hbar');
   // Biểu đồ cơ cấu (tròn, treemap…): vẽ riêng một biểu đồ cho "đã trả" và một biểu đồ cho "còn phải trả"
   if (!comp && ser.length > 1 && ['pie', 'donut', 'treemap', 'pareto', 'waterfall'].includes(type)) {
-    return ser.map((q, k) => mkChart(title + ' — ' + q.n, items.map(x => ({ l: x.l, v: [x.v[k]], href: x.href })), { ...o, names: [q.n], type, center: q.n })).join('');
+    const base = title.replace(/\s*:?\s*đã [^/—]*\/\s*(còn )?(phải trả|nợ)/i, '').trim();
+    return ser.map((q, k) => mkChart(/^theo /i.test(base) ? q.n + ' ' + base.toLowerCase() : base ? base + ' — ' + q.n : q.n, items.map(x => ({ l: x.l, v: [x.v[k]], href: x.href })), { ...o, names: [q.n], type, center: q.n })).join('');
   }
   const keepOrder = type === 'line' || type === 'area';
   if (!keepOrder) items = items.slice().sort((a, b) => tot1(b) - tot1(a));
