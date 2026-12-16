@@ -527,6 +527,7 @@ function vMore() {
 let sheetSubmit = null;
 function openSheet(title, body, onSubmit, opts = {}) {
   const el = $('#sheet');
+  if (el.hidden && window.pushLayer) pushLayer();
   sheetSubmit = onSubmit;
   el.innerHTML = `<form class="sheet" id="sheetForm" autocomplete="off"><div class="grab"></div><h2>${esc(title)}<button type="button" class="x" data-act="close-sheet" aria-label="Đóng">${ic('x')}</button></h2>
     ${body}
@@ -1281,8 +1282,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.6';
+const APP_VERSION = '1.8.7';
 const CHANGELOG = [
+  { v: '1.8.7', d: '16/12/2026', notes: ['Nút Back của điện thoại: đang Chọn nhiều thì bấm Back để thoát chọn, bấm tiếp mới về trang trước', 'Đang mở bảng nhập/sửa thì bấm Back để đóng bảng, không thoát trang'] },
   { v: '1.8.6', d: '16/12/2026', notes: ['Sửa lỗi đọc số: dấu phẩy là phần thập phân (53,408 m3 = 53 phẩy 408), dấu chấm là tách hàng nghìn', 'Dòng Cộng trong chi tiết gộp hiển thị gọn, không vỡ chữ'] },
   { v: '1.8.5', d: '16/12/2026', notes: ['Mỗi công việc có nút “Sửa” nhỏ ở góc phải, nằm trong khung'] },
   { v: '1.8.4', d: '16/12/2026', notes: ['Dòng “Gộp N hạng mục” thu nhỏ, nằm gọn trong khung công việc'] },

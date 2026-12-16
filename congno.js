@@ -942,7 +942,7 @@ document.addEventListener('click', e => {
     case 'do-move': doMove(b.dataset.ct); break;
     case 'sel-mode': {
       const ct = b.dataset.ct;
-      if (selCt === ct) { selCt = null; sel.clear(); } else { selCt = ct; sel.clear(); }
+      if (selCt === ct) { selCt = null; sel.clear(); } else { selCt = ct; sel.clear(); pushLayer(); }
       render();
       if (selCt) { const t = $('.jtools'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       break;
@@ -1054,3 +1054,17 @@ document.addEventListener('click', e => {
   const h = DB.hm.find(x => x.id === b.dataset.id);
   if (h && h.gop && h.gop.length) { e.stopPropagation(); e.preventDefault(); gopView(h.id); }
 }, true);
+
+/* ===== Nút Back của điện thoại: đóng bảng đang mở / thoát chế độ chọn trước, rồi mới về trang trước ===== */
+let lastHash = location.hash;
+function pushLayer() { history.pushState({ knc: 1 }, '', location.href); }
+window.pushLayer = pushLayer;
+window.addEventListener('hashchange', () => { lastHash = location.hash; });
+window.addEventListener('popstate', () => {
+  const same = location.hash === lastHash; lastHash = location.hash;
+  const sh = $('#sheet');
+  if (sh && !sh.hidden) { closeSheet(); return; }
+  if (selCt) { selCt = null; sel.clear(); if (same) render(); return; }
+  // Bước lùi không đổi trang, không có gì để đóng (lớp cũ đã tự đóng) → lùi tiếp để một lần bấm là về trang trước
+  if (same) history.back();
+});
