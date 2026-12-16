@@ -346,3 +346,32 @@ body::before{background:
 .sheet .pv td{border-color:rgba(255,255,255,.2)}
 .sheet .pv tr.ct td{background:rgba(255,226,166,.22);color:#FFE2A6}
 .voice-wrap{background:linear-gradient(180deg,#2A64A6 0%,#3F80C6 100%)}
+
+/* ---- Chi phí chung, hoá đơn, công nợ, báo cáo, khối lượng ---- */
+.chip.r{background:var(--bad-l);color:var(--bad)} .chip.o{background:#FFF1DB;color:#B45309}
+.ic.c5{background:var(--bad-l);color:var(--bad)}
+.seg.seg4{grid-template-columns:repeat(4,1fr)} .seg.seg4 button{min-height:44px;font-size:.92rem}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600;padding:6px 0;line-height:1.35}
+.chk input{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+.card .chk{color:var(--ink)}
+.debt .t-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.debt .dm{color:var(--bad);font-size:1.1rem}
+.debt .t-name{font-weight:800;font-size:1.1rem;margin:6px 0 4px}
+.debt .dl{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;background:#F4F7FA;border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink);text-decoration:none;font:inherit}
+.debt .dl b{white-space:nowrap}
+.debt .dn small{display:block;color:var(--ink-3);font-size:.82rem;margin-top:3px}
+.rt{min-width:100%;color:var(--ink)}
+.rt td,.rt th{padding:7px 6px}
+.rt a{color:var(--pri);text-decoration:none}
+.rt tr.gh td{background:var(--pri-l);color:var(--pri)}
+.rt tr.sub td{color:var(--ink-2);font-size:.85rem}
+.rt tr.sub td:first-child{padding-left:16px}
+.rt tr.tot td{background:#FFF2CC;font-weight:800;color:#5A4300}
+.rt small{font-size:.78rem}
+.rsec[hidden],.rt tr[hidden]{display:none}
+.gop{border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:12px;margin-bottom:14px}
+.gop-h{font-weight:800;color:#FFE2A6;margin-bottom:6px}
+.sheet .chk{color:#fff}
+.rt{font-size:.84rem}
+.rt th.n{text-align:right}
+.rt td:first-child{min-width:118px}

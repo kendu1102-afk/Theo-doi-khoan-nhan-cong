@@ -1,1 +1,1 @@
-{ "version": "1.4.0", "notes": ["Báo cáo Excel có công thức, sửa rồi nhập lại để cập nhật", "Ký hiệu công trình bằng STT số La Mã (I, II…)"] }
+{ "version": "1.5.0", "notes": ["Báo cáo xem trong máy", "Chi phí chung, công nợ hoá đơn, tra công nợ theo hạn", "Gộp công việc, tra tổng khối lượng"] }

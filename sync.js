@@ -26,13 +26,13 @@ function mergeDB(a, b) {
   const del = Object.assign({}, a.del || {});
   Object.entries(b.del || {}).forEach(([id, t]) => { if (!del[id] || t > del[id]) del[id] = t; });
   const out = { del, phone: {}, phoneU: {} };
-  ['ct', 'hm', 'tu'].forEach(k => {
+  COLS.forEach(k => {
     const m = new Map();
     [...(a[k] || []), ...(b[k] || [])].forEach(r => { const o = m.get(r.id); if (!o || (r.u || 0) > (o.u || 0)) m.set(r.id, r); });
     out[k] = [...m.values()].filter(r => !(del[r.id] && del[r.id] >= (r.u || 0)));
   });
   // Giữ thứ tự hiển thị: theo thứ tự máy này, dòng mới từ máy khác nối vào cuối
-  ['ct', 'hm', 'tu'].forEach(k => {
+  COLS.forEach(k => {
     const pos = new Map((a[k] || []).map((r, i) => [r.id, i]));
     out[k].sort((x, y) => (pos.has(x.id) ? pos.get(x.id) : 1e9) - (pos.has(y.id) ? pos.get(y.id) : 1e9));
   });
@@ -48,7 +48,7 @@ function mergeDB(a, b) {
   Object.entries(b.trashDel || {}).forEach(([id, t]) => { if (!tdel[id] || t > tdel[id]) tdel[id] = t; });
   const old = Date.now() - 30 * 86400000;
   Object.keys(tdel).forEach(id => { if (tdel[id] < old) delete tdel[id]; });
-  const live = new Set([...out.ct, ...out.hm, ...out.tu].map(r => r.id));
+  const live = new Set(COLS.flatMap(k => out[k]).map(r => r.id));
   const lim = Date.now() - 7 * 86400000, tm = new Map();
   [...(a.trash || []), ...(b.trash || [])].forEach(t => { const o = tm.get(t.id); if (!o || t.at > o.at) tm.set(t.id, t); });
   out.trash = [...tm.values()].filter(t => !live.has(t.id) && !(tdel[t.id] >= t.at) && t.at > lim);

@@ -63,3 +63,13 @@ Dữ liệu lưu trên điện thoại và (nếu bật đồng bộ) trên Goog
 
 ## Kỹ thuật
 HTML/CSS/JS thuần, không cần cài đặt hay build. Đọc/ghi Excel bằng SheetJS (`lib/`). Giọng nói dùng Web Speech API (`vi-VN`). `sw.js` cho phép chạy khi mất mạng. Khi sửa code, tăng `VERSION` trong `sw.js` để điện thoại nhận bản mới.
+
+## Chi phí chung, hoá đơn, công nợ (từ bản 1.5.0)
+- **Chi phí chung** (`#cp`): Chi phí bên A; Lương lái xe, lái máy; Lương văn phòng (lương tháng × số tháng đã làm); thêm loại chi phí tuỳ ý. Mỗi khoản có Đã trả → Còn nợ.
+- **Hoá đơn** (`#hd`): nhập hoá đơn theo đơn vị (số tiền sau thuế) và tiền đã chuyển; tiền chuyển trừ dần vào hoá đơn cũ nhất trước.
+- **Thời hạn trả**: "Cần trả trước ngày…" hoặc "Có thể trả sau ngày…" — đặt ở công trình (khoán), từng khoản chi phí, từng hoá đơn.
+- **Tra công nợ** (`#no`): nhập số ngày tới, xem các khoản đến hạn theo từng người / đơn vị, kèm tổng.
+- **Báo cáo** (`#bc`): xem trong máy, ô tìm kiếm lọc nhanh các dòng; nút Xuất Excel.
+- **Gộp công việc**: trong trang công trình, gộp các dòng cùng đội trưởng, cùng đơn giá, cùng đơn vị (dòng cũ vào thùng rác, ghi chú "Gộp từ…").
+- **Tra khối lượng** (`#kl`): cộng dồn khối lượng theo tên công việc + đơn vị + đơn giá, theo công trình hoặc toàn bộ.
+- Excel xuất thêm các sheet: Chi phi chung, Hoa don, Chuyen tien HD, Cong no, Khoi luong (chỉ để xem, không đọc khi nhập lại).
