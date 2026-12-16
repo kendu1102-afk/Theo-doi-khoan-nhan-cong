@@ -606,7 +606,7 @@ function formHM(ctId, id) {
     ctSelect(ctId) + (h && DB.ct.length > 1 ? '<div class="hint muted" style="margin:-8px 2px 12px">Nhập nhầm công trình? Chọn lại công trình đúng ở trên rồi bấm Lưu để chuyển sang.</div>' : '') +
     (h && window.gopBtnHTML ? gopBtnHTML(h) : '') +
     (h && h.gop ? `<div class="note b">Dòng này gộp từ ${h.gop.length} hạng mục. <button type="button" class="linkbtn" data-act="gop-xem" data-id="${h.id}">Xem chi tiết</button></div>` : '') +
-    fld('ten', 'Tên công việc', h ? h.ten : '', { req: true, list: 'dlJob', ph: 'Ví dụ: Láng nhựa' }) + dlist('dlJob', jobNames) +
+    fld('ten', 'Tên công việc', h ? h.ten : '', { req: true, ph: 'Ví dụ: Láng nhựa' }) +
     `<div class="row2">${fld('kl', 'Khối lượng', h && h.kl ? String(h.kl).replace('.', ',') : '', { dec: true, ph: '0' })}${fld('dv', 'Đơn vị', h ? h.dv : '', { list: 'dlUnit', ph: 'm2' })}</div>` + dlist('dlUnit', UNITS) +
     fld('dg', 'Đơn giá khoán (đồng)', h && h.dg ? fmtN(h.dg) : '', { money: true, ph: '0' }) +
     `<div class="calc"><span>Thành tiền</span><b id="calcOut">${fmt(h ? ttHM(h) : 0)}</b></div>` +
@@ -622,6 +622,7 @@ function formHM(ctId, id) {
       lastHmCt = rec.ctId;
       save(); render(); toast(moved ? `Đã chuyển công việc sang “${ctName(rec.ctId)}”` : h ? 'Đã lưu công việc' : `Đã thêm công việc vào “${ctName(rec.ctId)}”`);
     }, { del: h ? 'del-hm' : '', delId: id });
+  if (window.enhanceTen) enhanceTen(ctId);
 }
 
 /* --------- Form: tạm ứng --------- */
@@ -1283,8 +1284,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.8';
+const APP_VERSION = '1.8.9';
 const CHANGELOG = [
+  { v: '1.8.9', d: '16/12/2026', notes: ['Ô tên công việc có nút ✕ xoá nhanh và mũi tên ▼ gợi ý tên: các công việc đã gộp hiện trước, rồi đến tên đã dùng; gõ chữ để lọc'] },
   { v: '1.8.8', d: '16/12/2026', notes: ['Trong Sửa công việc có nút “Gộp với công việc khác”: chỉ liệt kê các công việc cùng công trình, cùng đơn giá (cùng đơn vị, cùng đội) để tích chọn gộp'] },
   { v: '1.8.7', d: '16/12/2026', notes: ['Nút Back của điện thoại: đang Chọn nhiều thì bấm Back để thoát chọn, bấm tiếp mới về trang trước', 'Đang mở bảng nhập/sửa thì bấm Back để đóng bảng, không thoát trang'] },
   { v: '1.8.6', d: '16/12/2026', notes: ['Sửa lỗi đọc số: dấu phẩy là phần thập phân (53,408 m3 = 53 phẩy 408), dấu chấm là tách hàng nghìn', 'Dòng Cộng trong chi tiết gộp hiển thị gọn, không vỡ chữ'] },

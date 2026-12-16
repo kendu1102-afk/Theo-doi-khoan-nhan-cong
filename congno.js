@@ -1100,3 +1100,35 @@ function gopFrom(id) {
   f.addEventListener('change', upd); upd();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="gop-from"]'); if (b) gopFrom(b.dataset.id); });
+
+/* ===== Ô tên công việc: nút ✕ xoá nhanh + ▼ gợi ý (việc đã gộp trước) ===== */
+function enhanceTen(ctId) {
+  const inp = $('#f_ten'); if (!inp) return;
+  const wrap = inp.parentElement; wrap.classList.add('tenw');
+  const box = document.createElement('div'); box.className = 'tenbox';
+  box.innerHTML = '<button type="button" class="ten-x" aria-label="Xoá tên" hidden>✕</button><button type="button" class="ten-dd" aria-label="Gợi ý tên">▼</button>';
+  inp.after(box);
+  const pan = document.createElement('div'); pan.className = 'tenpan'; pan.hidden = true; wrap.appendChild(pan);
+  const x = box.querySelector('.ten-x'), dd = box.querySelector('.ten-dd');
+  const names = () => {
+    const merged = [...new Set(DB.hm.filter(h => h.gop).sort((a, b) => (b.ctId === ctId) - (a.ctId === ctId)).map(h => h.ten))];
+    const rest = [...new Set(DB.hm.map(h => h.ten))].filter(n => !merged.includes(n));
+    return { merged, rest };
+  };
+  const fill = () => {
+    const k = typed ? nd(inp.value).trim() : '', n = names();
+    const f = a => a.filter(v => !k || nd(v).includes(k) || nd(v) === k).slice(0, 40);
+    const m = f(n.merged), r = f(n.rest);
+    pan.innerHTML = (m.length ? `<div class="tp-h">${ic('merge')} Công việc đã gộp</div>` + m.map(v => `<button type="button" class="tp-i" data-v="${esc(v)}">${esc(v)}</button>`).join('') : '')
+      + (r.length ? `<div class="tp-h">Tên đã dùng</div>` + r.map(v => `<button type="button" class="tp-i" data-v="${esc(v)}">${esc(v)}</button>`).join('') : '')
+      || '<div class="tp-h">Không có gợi ý</div>';
+  };
+  let typed = false;
+  const sync = () => { x.hidden = !inp.value; };
+  inp.addEventListener('input', () => { typed = true; sync(); if (!pan.hidden) fill(); });
+  x.addEventListener('click', () => { typed = false; inp.value = ''; sync(); pan.hidden = true; inp.focus(); });
+  dd.addEventListener('click', () => { if (pan.hidden) { typed = false; fill(); pan.hidden = false; } else pan.hidden = true; });
+  pan.addEventListener('click', e => { const b = e.target.closest('.tp-i'); if (!b) return; inp.value = b.dataset.v; sync(); pan.hidden = true; });
+  sync();
+}
+window.enhanceTen = enhanceTen;

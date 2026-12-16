@@ -452,3 +452,14 @@ body::before{background:
 .sheet .gf-row{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;color:#fff}
 .sheet .gf-row input{width:24px;height:24px;flex:none;margin-top:2px;accent-color:var(--ok)}
 .sheet .gf-row small{opacity:.85}
+
+.fld.tenw{position:relative}
+.fld.tenw input{padding-right:88px}
+.tenbox{position:absolute;right:6px;top:34px;height:54px;display:flex;align-items:center;gap:4px}
+.tenbox button{width:38px;height:38px;border-radius:50%;border:0;background:var(--pri-l);color:var(--pri);font-size:1rem;font-weight:800;display:flex;align-items:center;justify-content:center}
+.tenbox .ten-dd{font-size:.8rem}
+.tenpan{background:#fff;border-radius:14px;margin-top:6px;max-height:260px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.tenpan .tp-h{padding:8px 12px;font-size:.75rem;font-weight:800;text-transform:uppercase;color:var(--ink-3);background:#F4F7FB;position:sticky;top:0}
+.tenpan .tp-h svg.i{width:13px;height:13px;vertical-align:-2px}
+.tenpan .tp-i{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;font:inherit;color:var(--ink);border-bottom:1px solid var(--line)}
+.tenpan .tp-i:active{background:var(--pri-l)}
