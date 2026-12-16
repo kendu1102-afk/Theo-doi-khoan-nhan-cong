@@ -1287,8 +1287,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.9';
+const APP_VERSION = '2.0.0';
 const CHANGELOG = [
+  { v: '2.0.0', d: '16/12/2026', notes: ['Chọn nhiều: dòng khác đơn giá/đội/đơn vị với dòng chọn đầu bị mờ và không chọn được'] },
   { v: '1.9.9', d: '16/12/2026', notes: ['Tra công nợ: tính cả công việc/tạm ứng chưa ghi đội trưởng (trước đây bị sót), chữ chú thích rõ nét hơn'] },
   { v: '1.9.8', d: '16/12/2026', notes: ['Tra công nợ: bỏ bộ lọc số ngày; “Tổng cần trả” khớp số “Còn phải trả” ngoài màn hình chính'] },
   { v: '1.9.7', d: '16/12/2026', notes: ['Trang chủ: bỏ nút micro trên cùng (đã có thanh “Hỏi bằng giọng nói” bên dưới)'] },

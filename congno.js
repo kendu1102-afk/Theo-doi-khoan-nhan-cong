@@ -482,6 +482,8 @@ const updSel = () => {
     const h = on && DB.hm.find(x => x.id === b.dataset.id);
     const k = h ? gopKhac(h, f) : '';
     b.classList.toggle('khac', !!k);
+    const hh = DB.hm.find(x => x.id === b.dataset.id);
+    b.classList.toggle('khoa', !!(f && !on && hh && gopKhac(hh, f)));
     let w = b.querySelector('.khac-w'); if (w) w.remove();
     if (k) b.insertAdjacentHTML('beforeend', `<div class="khac-w">⚠ Không gộp được với dòng chọn đầu: ${esc(k)}</div>`);
   });
@@ -976,12 +978,12 @@ document.addEventListener('click', e => {
     }
     case 'sel-tog': if (sel.has(id)) sel.delete(id); else {
         const f = selFirst(), h = DB.hm.find(x => x.id === id), k = h && f ? gopKhac(h, f) : '';
+        if (k) { toast(`Không chọn được: ${k}`); break; }
         sel.add(id);
-        if (k) toast(`⚠ Khác dòng đầu: ${k}. Không gộp được (vẫn chuyển CT, xoá được).`);
       } updSel(); break;
-    case 'sel-all': { document.querySelectorAll('#jlist .jw:not([hidden]) .selj').forEach(x => sel.add(x.dataset.id)); updSel();
-      const f = selFirst(), nk = DB.hm.filter(h => sel.has(h.id) && gopKhac(h, f)).length;
-      if (nk) toast(`⚠ ${nk} dòng khác đơn giá/đội/đơn vị dòng đầu — không gộp được.`); break; }
+    case 'sel-all': { let nk = 0;
+      document.querySelectorAll('#jlist .jw:not([hidden]) .selj').forEach(x => { const h = DB.hm.find(y => y.id === x.dataset.id), f = selFirst(); if (!h) return; if (f && gopKhac(h, f)) nk++; else sel.add(h.id); });
+      updSel(); if (nk) toast(`Đã bỏ qua ${nk} dòng khác đơn giá/đội/đơn vị với dòng chọn đầu.`); break; }
     case 'sel-none': sel.clear(); updSel(); break;
     case 'sel-move': if (sel.size) selMove(); break;
     case 'sel-move-ok': {
