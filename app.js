@@ -1,0 +1,949 @@
+/* Theo dõi khoán nhân công — ứng dụng chạy trên điện thoại, dữ liệu lưu trên máy */
+'use strict';
+
+/* ================== DỮ LIỆU ================== */
+const KEY = 'tdkhoan_v1';
+let DB = loadDB();
+
+function loadDB() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.ct)) return Object.assign({ ct: [], hm: [], tu: [], phone: {} }, d);
+  } catch (e) { /* dữ liệu hỏng: bắt đầu mới */ }
+  return { ct: [], hm: [], tu: [], phone: {} };
+}
+function save() {
+  DB.updated = new Date().toISOString();
+  localStorage.setItem(KEY, JSON.stringify(DB));
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const round = n => Math.round((+n || 0));
+
+// Chuẩn hoá tiếng Việt: bỏ dấu, chữ thường — để tìm kiếm không phân biệt dấu
+function nd(s) {
+  return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sameName = (a, b) => nd(a) === nd(b);
+
+/* --------- Tính toán --------- */
+const ttHM = h => (h.kl && h.dg) ? round(h.kl * h.dg) : round(h.tt);
+const ctById = id => DB.ct.find(c => c.id === id);
+const ctName = id => (ctById(id) || {}).ten || '(Công trình đã xoá)';
+
+function leaders() {
+  const map = new Map();
+  const add = n => { n = (n || '').trim(); if (n && !map.has(nd(n))) map.set(nd(n), n); };
+  DB.hm.forEach(h => add(h.doi));
+  DB.tu.forEach(t => add(t.doi));
+  return [...map.values()].sort((a, b) => a.localeCompare(b, 'vi'));
+}
+function sumCT(id) {
+  const giao = DB.hm.filter(h => h.ctId === id).reduce((s, h) => s + ttHM(h), 0);
+  const ung = DB.tu.filter(t => t.ctId === id).reduce((s, t) => s + round(t.tien), 0);
+  return { giao, ung, con: giao - ung };
+}
+function sumDT(name) {
+  const k = nd(name);
+  const hm = DB.hm.filter(h => nd(h.doi) === k);
+  const tu = DB.tu.filter(t => nd(t.doi) === k);
+  const giao = hm.reduce((s, h) => s + ttHM(h), 0);
+  const ung = tu.reduce((s, t) => s + round(t.tien), 0);
+  const ctIds = [...new Set([...hm.map(h => h.ctId), ...tu.map(t => t.ctId)])];
+  const byCT = ctIds.map(id => {
+    const g = hm.filter(h => h.ctId === id).reduce((s, h) => s + ttHM(h), 0);
+    const u = tu.filter(t => t.ctId === id).reduce((s, t) => s + round(t.tien), 0);
+    return { id, ten: ctName(id), giao: g, ung: u, con: g - u, soViec: hm.filter(h => h.ctId === id).length };
+  });
+  return { giao, ung, con: giao - ung, byCT, hm, tu };
+}
+function sumAll() {
+  const giao = DB.hm.reduce((s, h) => s + ttHM(h), 0);
+  const ung = DB.tu.reduce((s, t) => s + round(t.tien), 0);
+  return { giao, ung, con: giao - ung };
+}
+const leadersOfCT = id => [...new Set(DB.hm.filter(h => h.ctId === id && h.doi).map(h => h.doi.trim()))];
+
+/* --------- Định dạng --------- */
+const fmt = n => round(n).toLocaleString('vi-VN') + ' đ';
+const fmtN = n => round(n).toLocaleString('vi-VN');
+const fmtKL = n => (+n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+function fmtShort(n) {
+  n = round(n); const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ';
+  if (a >= 1e6) return (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' triệu';
+  return fmt(n);
+}
+// Đọc số tiền thành chữ ngắn để đọc to / hiển thị dưới ô nhập
+function moneyWords(n) {
+  n = round(n); if (!n) return '0 đồng';
+  const neg = n < 0; n = Math.abs(n);
+  const ty = Math.floor(n / 1e9), tr = Math.floor(n % 1e9 / 1e6), ng = Math.floor(n % 1e6 / 1e3), d = n % 1e3;
+  const p = [];
+  if (ty) p.push(ty.toLocaleString('vi-VN') + ' tỷ');
+  if (tr) p.push(tr + ' triệu');
+  if (ng) p.push(ng + ' nghìn');
+  if (d) p.push(d + '');
+  return (neg ? 'âm ' : '') + p.join(' ') + ' đồng';
+}
+// Đọc số từ Excel/ô nhập: chấp nhận 1.250.000 | 1,250,000 | 12,5 | 12.5
+function parseNum(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  let s = String(v == null ? '' : v).replace(/[đdĐ\s₫]|vnd/gi, '').trim();
+  if (!s) return 0;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  else if (/^-?\d+,\d+$/.test(s)) s = s.replace(',', '.');
+  else s = s.replace(/,/g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const fmtDate = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const pct = (a, b) => b > 0 ? Math.min(100, Math.round(a / b * 100)) : (a > 0 ? 100 : 0);
+
+/* ================== BIỂU TƯỢNG ================== */
+const IC = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  build: '<path d="M2 20h20"/><path d="M4 20V9l6-4v15"/><path d="M10 20V3l10 6v11"/><path d="M14 10h2M14 14h2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4 1.8 4.5 4.5"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4M18 10v4"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M8 22h8"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  excel: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 12l6 6M15 12l-6 6"/>',
+  down: '<path d="M12 3v12M6 10l6 6 6-6"/><path d="M4 20h16"/>',
+  up: '<path d="M12 16V4M6 9l6-6 6 6"/><path d="M4 20h16"/>',
+  edit: '<path d="M4 20h4L20 8l-4-4L4 16z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  speaker: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M19 6a8 8 0 010 12"/>',
+  phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z"/>',
+  report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  shield: '<path d="M12 2l8 3v6c0 5-3.5 9.5-8 11-4.5-1.5-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
+};
+const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k] || ''}</svg>`;
+const initials = s => { const w = String(s).trim().split(/\s+/); return (w.length > 1 ? w[w.length - 2][0] + w[w.length - 1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
+const avColor = s => { const p = [['#E7F0F9', '#0B4F8A'], ['#FFF3E6', '#B45309'], ['#E6F5EC', '#14804A'], ['#F0E9FB', '#6B3FB0'], ['#FDECEC', '#B42318'], ['#E6F7F8', '#0E7490']]; let h = 0; for (const c of nd(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return p[h % p.length]; };
+const avatar = s => { const [bg, fg] = avColor(s); return `<div class="av" style="background:${bg};color:${fg}">${esc(initials(s))}</div>`; };
+
+/* ================== ĐIỀU HƯỚNG ================== */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+let homeQuery = '';
+
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1) || 'home');
+  const [p, ...rest] = h.split('/');
+  return { p, arg: rest.join('/') };
+}
+function go(h) { location.hash = h; }
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+function topbar(title, sub, back) {
+  $('#topbar').innerHTML = back
+    ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1><button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
+    : `<div class="logo">KNC</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1><button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
+}
+function tabbar(p) {
+  const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
+  $('#tabbar').innerHTML = tabs.map(([k, i, l]) => `<a href="#${k}" class="${p === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+}
+
+function render() {
+  const { p, arg } = route();
+  tabbar(p);
+  const fn = { home: vHome, ct: arg ? () => vCT(arg) : vCTList, dt: arg ? () => vDT(arg) : vDTList, tu: vTU, more: vMore }[p] || vHome;
+  fn();
+}
+
+/* ================== KHỐI GIAO DIỆN DÙNG CHUNG ================== */
+function moneyBox({ giao, ung, con }, title) {
+  const p = pct(ung, giao);
+  return `<div class="card hero">
+    <h2>${esc(title)}</h2>
+    <div class="lbl">Tổng tiền giao khoán</div>
+    <div class="big">${fmt(giao)}</div>
+    <div class="row3">
+      <div class="pill"><div class="lbl">Đã tạm ứng</div><div class="v">${fmt(ung)}</div></div>
+      <div class="pill"><div class="lbl">${con < 0 ? 'Ứng vượt' : 'Còn phải trả'}</div><div class="v">${fmt(Math.abs(con))}</div></div>
+    </div>
+    <div class="bar"><i class="${ung > giao ? 'over' : ''}" style="width:${p}%"></i></div>
+    <div class="meta">Đã ứng ${p}% giá trị giao khoán</div>
+  </div>`;
+}
+function mini3(s) {
+  return `<div class="mini3"><div><small>Giao khoán</small><b>${fmtShort(s.giao)}</b></div><div><small>Đã ứng</small><b style="color:var(--ok)">${fmtShort(s.ung)}</b></div><div><small>${s.con < 0 ? 'Ứng vượt' : 'Còn lại'}</small><b style="color:var(--bad)">${fmtShort(Math.abs(s.con))}</b></div></div>`;
+}
+function searchBox(id, val, ph, small) {
+  return `<div class="search ${small ? 'small' : ''}"><span class="s-ico">${ic('search')}</span>
+    <input id="${id}" type="search" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search">
+    ${val ? `<button class="s-clear" data-act="clear" data-for="${id}" aria-label="Xoá">${ic('x')}</button>` : ''}
+    <button class="s-mic" data-act="voice-search" data-for="${id}" aria-label="Nói để tìm">${ic('mic')}</button></div>`;
+}
+function hl(text, q) {
+  const t = String(text); if (!q) return esc(t);
+  const nt = nd(t), nq = nd(q); const i = nt.indexOf(nq);
+  if (i < 0 || nt.length !== t.length) return esc(t);
+  return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + nq.length)) + '</mark>' + esc(t.slice(i + nq.length));
+}
+function ctItem(c, q) {
+  const s = sumCT(c.id); const ds = leadersOfCT(c.id);
+  return `<a class="item" href="#ct/${encodeURIComponent(c.id)}">${avatar(c.ten)}<div class="bd"><div class="t">${hl(c.ten, q)}</div>
+    <div class="s">${DB.hm.filter(h => h.ctId === c.id).length} công việc${ds.length ? ' · ' + esc(ds.join(', ')) : ''}</div>${mini3(s)}</div></a>`;
+}
+function dtItem(n, q) {
+  const s = sumDT(n);
+  return `<a class="item" href="#dt/${encodeURIComponent(n)}">${avatar(n)}<div class="bd"><div class="t">${hl(n, q)}</div>
+    <div class="s">${s.byCT.length} công trình${DB.phone[nd(n)] ? ' · ' + esc(DB.phone[nd(n)]) : ''}</div>${mini3(s)}</div></a>`;
+}
+function jobItem(h, opts = {}) {
+  return `<button class="job" data-act="edit-hm" data-id="${h.id}">
+    <div class="t"><span>${hl(h.ten, opts.q)}</span><span>${fmt(ttHM(h))}</span></div>
+    <div class="s">${h.kl ? `<span>${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ</span>` : ''}
+    ${opts.showCT ? `<span class="chip b">${esc(ctName(h.ctId))}</span>` : ''}
+    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div></button>`;
+}
+function advItem(t, opts = {}) {
+  const [y, m, d] = (t.ngay || '').split('-');
+  return `<button class="adv" data-act="edit-tu" data-id="${t.id}"><div class="d"><b>${d || '--'}</b><small>${m || ''}/${y || ''}</small></div>
+    <div class="bd"><div class="t">${opts.hideDoi ? esc(ctName(t.ctId)) : esc(t.doi)}</div><div class="s">${opts.hideDoi ? '' : esc(ctName(t.ctId))}${t.ghiChu ? (opts.hideDoi ? '' : ' · ') + esc(t.ghiChu) : ''}</div></div>
+    <div class="m">${fmt(t.tien)}</div></button>`;
+}
+function emptyBox(icon, title, text, btns = '') {
+  return `<div class="card empty"><div class="big-ic">${ic(icon)}</div><b>${esc(title)}</b><div>${text}</div>${btns}</div>`;
+}
+
+/* ================== TRANG CHỦ ================== */
+function vHome() {
+  const d = new Date();
+  topbar('Khoán nhân công', `Hôm nay ${d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}`);
+  const all = sumAll();
+  const has = DB.ct.length > 0;
+  app.innerHTML = `
+    ${searchBox('q', homeQuery, 'Tìm công trình, đội trưởng, công việc…')}
+    <div id="qres"></div>
+    <div id="homeBody">
+      <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><div><b>Bấm để hỏi bằng giọng nói</b><span>Ví dụ: “Đội anh Hùng còn bao nhiêu tiền?”</span></div></button>
+      ${has ? moneyBox(all, 'Tổng hợp toàn công ty') + `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
+        : emptyBox('excel', 'Chưa có dữ liệu', 'Hãy tải file Excel giao khoán lên, hoặc thêm công trình bằng tay.',
+          `<div class="btns one mt"><button class="btn acc block" data-act="import">${ic('up')} Tải file Excel lên</button><button class="btn ghost block" data-act="add-ct">${ic('plus')} Thêm công trình bằng tay</button><button class="btn light block" data-act="demo">Dùng thử dữ liệu mẫu</button></div>`)}
+      <div class="qa">
+        <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
+        <button data-act="import"><span class="ic c3">${ic('excel')}</span>Nhập từ Excel</button>
+        <button data-act="add-ct"><span class="ic c2">${ic('build')}</span>Thêm công trình</button>
+        <button data-act="report"><span class="ic c4">${ic('report')}</span>Xuất báo cáo</button>
+      </div>
+      ${has ? homeTop() : ''}
+    </div>`;
+  if (homeQuery) doSearch(homeQuery);
+}
+function homeTop() {
+  const rows = DB.ct.map(c => ({ c, s: sumCT(c.id) })).sort((a, b) => b.s.con - a.s.con).slice(0, 5);
+  const ds = leaders().map(n => ({ n, s: sumDT(n) })).sort((a, b) => b.s.con - a.s.con).slice(0, 5);
+  return `<div class="sec-title">Công trình còn phải trả nhiều <a href="#ct" class="muted">Xem tất cả</a></div>${rows.map(r => ctItem(r.c)).join('')}
+    ${ds.length ? `<div class="sec-title">Đội trưởng còn phải trả nhiều <a href="#dt" class="muted">Xem tất cả</a></div>${ds.map(r => dtItem(r.n)).join('')}` : ''}`;
+}
+function doSearch(q) {
+  homeQuery = q;
+  const box = $('#qres'), body = $('#homeBody');
+  if (!box) return;
+  const k = nd(q);
+  if (!k) { box.innerHTML = ''; body.hidden = false; return; }
+  body.hidden = true;
+  const cts = DB.ct.filter(c => nd(c.ten).includes(k));
+  const ds = leaders().filter(n => nd(n).includes(k));
+  const jobs = DB.hm.filter(h => nd(h.ten).includes(k) || nd(h.doi).includes(k) || nd(ctName(h.ctId)).includes(k)).slice(0, 60);
+  let html = '';
+  if (cts.length) html += `<div class="res-group"><h3>Công trình (${cts.length})</h3>${cts.map(c => ctItem(c, q)).join('')}</div>`;
+  if (ds.length) html += `<div class="res-group"><h3>Đội trưởng (${ds.length})</h3>${ds.map(n => dtItem(n, q)).join('')}</div>`;
+  if (jobs.length) {
+    const tot = jobs.reduce((s, h) => s + ttHM(h), 0);
+    html += `<div class="res-group"><h3>Công việc (${jobs.length}) — cộng ${fmt(tot)}</h3>${jobs.map(h => jobItem(h, { q, showCT: true })).join('')}</div>`;
+  }
+  box.innerHTML = html || emptyBox('search', 'Không tìm thấy', `Không có kết quả cho “${esc(q)}”. Thử gõ ngắn hơn, ví dụ chỉ tên đội trưởng.`);
+}
+
+/* ================== CÔNG TRÌNH ================== */
+let ctQuery = '';
+function vCTList() {
+  topbar('Công trình', `${DB.ct.length} công trình`);
+  const k = nd(ctQuery);
+  const list = DB.ct.filter(c => !k || nd(c.ten).includes(k) || leadersOfCT(c.id).some(n => nd(n).includes(k)));
+  app.innerHTML = `${searchBox('qct', ctQuery, 'Tìm công trình…', true)}
+    ${DB.ct.length ? moneyBox(sumAll(), 'Tất cả công trình') : ''}
+    <div id="ctlist">${list.map(c => ctItem(c, ctQuery)).join('') || emptyBox('build', 'Chưa có công trình', 'Bấm nút “Thêm công trình” ở góc dưới.')}</div>
+    <button class="fab" data-act="add-ct">${ic('plus')} Thêm công trình</button>`;
+}
+function vCT(id) {
+  const c = ctById(id);
+  if (!c) { go('ct'); return; }
+  const s = sumCT(id);
+  const jobs = DB.hm.filter(h => h.ctId === id);
+  const advs = DB.tu.filter(t => t.ctId === id).sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''));
+  const ds = [...new Set([...leadersOfCT(id), ...advs.map(t => t.doi)])];
+  topbar(c.ten, `${jobs.length} công việc · ${ds.length} đội`, true);
+  const byDoi = ds.map(n => {
+    const g = jobs.filter(h => sameName(h.doi, n)).reduce((a, h) => a + ttHM(h), 0);
+    const u = advs.filter(t => sameName(t.doi, n)).reduce((a, t) => a + round(t.tien), 0);
+    return { n, giao: g, ung: u, con: g - u };
+  });
+  app.innerHTML = `${moneyBox(s, 'Tổng hợp công trình')}
+    <div class="btns"><button class="btn ok" data-act="add-tu" data-ct="${id}">${ic('cash')} Tạm ứng</button><button class="btn" data-act="add-hm" data-ct="${id}">${ic('plus')} Công việc</button></div>
+    ${byDoi.length ? `<div class="sec-title">Theo đội trưởng</div>${byDoi.map(r => `<a class="item" href="#dt/${encodeURIComponent(r.n)}">${avatar(r.n)}<div class="bd"><div class="t">${esc(r.n)}</div>${mini3(r)}</div></a>`).join('')}` : ''}
+    <div class="sec-title">Công việc giao khoán <small>${fmt(s.giao)}</small></div>
+    ${jobs.map(h => jobItem(h)).join('') || '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
+    <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
+    ${advs.map(t => advItem(t)).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
+    <div class="btns mt"><button class="btn ghost" data-act="edit-ct" data-id="${id}">${ic('edit')} Sửa tên</button><button class="btn danger-ghost" data-act="del-ct" data-id="${id}">${ic('trash')} Xoá</button></div>`;
+}
+
+/* ================== ĐỘI TRƯỞNG ================== */
+let dtQuery = '';
+function vDTList() {
+  const ls = leaders();
+  topbar('Đội trưởng', `${ls.length} người nhận khoán`);
+  const k = nd(dtQuery);
+  const list = ls.filter(n => !k || nd(n).includes(k)).map(n => ({ n, s: sumDT(n) })).sort((a, b) => b.s.con - a.s.con);
+  app.innerHTML = `${searchBox('qdt', dtQuery, 'Tìm tên đội trưởng…', true)}
+    <div id="dtlist">${list.map(r => dtItem(r.n, dtQuery)).join('') || emptyBox('users', 'Chưa có đội trưởng', 'Tên đội trưởng sẽ tự xuất hiện khi bạn giao công việc cho họ.')}</div>`;
+}
+function vDT(name) {
+  const real = leaders().find(n => sameName(n, name)) || name;
+  const s = sumDT(real);
+  if (!s.hm.length && !s.tu.length) { go('dt'); return; }
+  topbar(real, `Nhận ${s.byCT.length} công trình`, true);
+  const phone = DB.phone[nd(real)];
+  app.innerHTML = `${moneyBox(s, 'Tổng hợp đội trưởng')}
+    <div class="btns"><button class="btn ok" data-act="add-tu" data-doi="${esc(real)}">${ic('cash')} Tạm ứng</button>
+    ${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')} Gọi</a>` : `<button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('phone')} Thêm SĐT</button>`}</div>
+    <div class="sec-title">Theo từng công trình</div>
+    ${s.byCT.map(r => `<a class="item" href="#ct/${encodeURIComponent(r.id)}">${avatar(r.ten)}<div class="bd"><div class="t">${esc(r.ten)}</div><div class="s">${r.soViec} công việc</div>${mini3(r)}</div></a>`).join('')}
+    <div class="sec-title">Công việc nhận khoán <small>${fmt(s.giao)}</small></div>
+    ${s.hm.map(h => jobItem(h, { showCT: true, hideDoi: true })).join('') || '<div class="card muted center">Chưa có công việc.</div>'}
+    <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
+    ${s.tu.sort((a, b) => (b.ngay || '').localeCompare(a.ngay || '')).map(t => advItem(t, { hideDoi: true })).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
+    <div class="btns one mt"><button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('edit')} Sửa tên / số điện thoại</button></div>`;
+}
+
+/* ================== TẠM ỨNG ================== */
+let tuFilter = 'all';
+function vTU() {
+  const all = DB.tu.slice().sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''));
+  const now = todayISO().slice(0, 7);
+  const list = tuFilter === 'month' ? all.filter(t => (t.ngay || '').startsWith(now)) : all;
+  const tot = list.reduce((s, t) => s + round(t.tien), 0);
+  topbar('Tạm ứng', `${DB.tu.length} lần · ${fmtShort(sumAll().ung)}`);
+  app.innerHTML = `<div class="seg"><button class="${tuFilter === 'all' ? 'on' : ''}" data-act="tuf" data-v="all">Tất cả</button><button class="${tuFilter === 'month' ? 'on' : ''}" data-act="tuf" data-v="month">Tháng này</button></div>
+    <div class="card"><div class="stat"><span class="k">${tuFilter === 'month' ? 'Tạm ứng trong tháng' : 'Tổng đã tạm ứng'}</span><span class="v ok">${fmt(tot)}</span></div><div class="stat"><span class="k">Số lần</span><span class="v">${list.length}</span></div></div>
+    ${list.map(t => advItem(t)).join('') || emptyBox('cash', 'Chưa có tạm ứng', 'Bấm nút “Nhập tạm ứng” để ghi lần ứng tiền cho đội trưởng.')}
+    <button class="fab" data-act="add-tu">${ic('plus')} Nhập tạm ứng</button>`;
+}
+
+/* ================== THÊM / CÀI ĐẶT ================== */
+function vMore() {
+  topbar('Dữ liệu & tiện ích', DB.updated ? 'Cập nhật ' + new Date(DB.updated).toLocaleString('vi-VN') : '');
+  app.innerHTML = `
+    <div class="sec-title">Nhập dữ liệu</div>
+    <button class="item" data-act="import"><div class="av" style="background:var(--acc-l);color:#C25E0F">${ic('up')}</div><div class="bd"><div class="t">Tải file Excel lên</div><div class="s">Nhập nhanh công trình, công việc, đơn giá, đội trưởng, tạm ứng</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="template"><div class="av" style="background:var(--ok-l);color:var(--ok)">${ic('excel')}</div><div class="bd"><div class="t">Tải file Excel mẫu</div><div class="s">Điền theo mẫu rồi tải lên lại</div></div>${ic('chev', 'chev')}</button>
+    <div class="sec-title">Báo cáo</div>
+    <button class="item" data-act="report"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Xuất báo cáo Excel</div><div class="s">Tổng hợp công trình, đội trưởng, chi tiết, tạm ứng</div></div>${ic('chev', 'chev')}</button>
+    <div class="sec-title">An toàn dữ liệu</div>
+    <div class="note b">${ic('shield')} Dữ liệu lưu ngay trên điện thoại này. Nên <b>sao lưu</b> mỗi tuần và gửi file qua Zalo/Email để cất giữ, hoặc để chuyển sang máy khác.</div>
+    <button class="item" data-act="backup"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('down')}</div><div class="bd"><div class="t">Sao lưu dữ liệu</div><div class="s">Tải về 1 file .json</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="restore"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('up')}</div><div class="bd"><div class="t">Khôi phục từ bản sao lưu</div><div class="s">Chọn file .json đã sao lưu</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="wipe"><div class="av" style="background:var(--bad-l);color:var(--bad)">${ic('trash')}</div><div class="bd"><div class="t" style="color:var(--bad)">Xoá toàn bộ dữ liệu</div><div class="s">Cẩn thận: không lấy lại được nếu chưa sao lưu</div></div></button>
+    <div class="sec-title">Hướng dẫn nhanh</div>
+    <div class="card" style="font-size:.95rem">
+      <p style="margin-top:0"><b>1. Cài lên màn hình chính:</b> mở bằng Chrome (Android) hoặc Safari (iPhone) → bấm menu ⋮ hoặc nút Chia sẻ → “Thêm vào màn hình chính”.</p>
+      <p><b>2. Nhập Excel:</b> cột Hạng mục, Khối lượng, Đơn vị, Đơn giá, Thành tiền, Đội trưởng. Dòng chỉ có tên (vd “Công trình A”) là tên công trình, các dòng bên dưới là công việc của công trình đó.</p>
+      <p><b>3. Tạm ứng:</b> chọn đội trưởng, công trình, gõ số tiền. Ứng dụng tự trừ ra số còn phải trả.</p>
+      <p style="margin-bottom:0"><b>4. Hỏi giọng nói:</b> bấm nút micro, nói ví dụ “công trình A đã tạm ứng bao nhiêu”, “đội anh Hùng còn lại bao nhiêu”, “tổng công ty còn nợ bao nhiêu”.</p>
+    </div>
+    <div class="muted center" style="margin:14px 0">Phiên bản 1.0</div>`;
+}
+
+/* ================== BẢNG NHẬP (SHEET) ================== */
+let sheetSubmit = null;
+function openSheet(title, body, onSubmit, opts = {}) {
+  const el = $('#sheet');
+  sheetSubmit = onSubmit;
+  el.innerHTML = `<form class="sheet" id="sheetForm" autocomplete="off"><div class="grab"></div><h2>${esc(title)}<button type="button" class="x" data-act="close-sheet" aria-label="Đóng">${ic('x')}</button></h2>
+    ${body}
+    ${onSubmit ? `<button class="btn ${opts.cls || 'ok'} block" type="submit" style="margin-top:6px">${opts.ok || 'Lưu lại'}</button>` : ''}
+    ${opts.del ? `<button class="btn danger-ghost block" type="button" data-act="${opts.del}" data-id="${opts.delId || ''}" style="margin-top:10px">${ic('trash')} Xoá</button>` : ''}
+  </form>`;
+  el.hidden = false;
+  document.body.style.overflow = 'hidden';
+  const f = el.querySelector('input:not([type=hidden]),select');
+  if (f && !opts.noFocus) setTimeout(() => f.focus(), 250);
+}
+function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = ''; sheetSubmit = null; }
+$('#sheet').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!sheetSubmit) return;
+  const fd = Object.fromEntries(new FormData(e.target).entries());
+  if (sheetSubmit(fd, e.target) !== false) closeSheet();
+});
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+
+const fld = (name, label, val = '', o = {}) => `<div class="fld"><label for="f_${name}">${label}</label>
+  <input id="f_${name}" name="${name}" value="${esc(val)}" ${o.type ? `type="${o.type}"` : ''} ${o.money ? 'inputmode="numeric" data-money="1"' : ''} ${o.dec ? 'inputmode="decimal"' : ''} ${o.list ? `list="${o.list}"` : ''} ${o.req ? 'required' : ''} placeholder="${esc(o.ph || '')}">
+  ${o.money ? `<div class="money-say" id="say_${name}">${val ? moneyWords(parseNum(val)) : ''}</div>` : ''}${o.hint ? `<div class="hint">${o.hint}</div>` : ''}</div>`;
+const dlist = (id, arr) => `<datalist id="${id}">${arr.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+const ctSelect = (sel, ids) => {
+  const list = ids ? DB.ct.filter(c => ids.includes(c.id)) : DB.ct;
+  return `<div class="fld"><label for="f_ctId">Công trình</label><select id="f_ctId" name="ctId" required><option value="">— Chọn công trình —</option>${list.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.ten)}</option>`).join('')}</select></div>`;
+};
+const picks = (target, arr) => arr.length ? `<div class="picks" data-target="${target}">${arr.slice(0, 12).map(v => `<button type="button" data-act="pick" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '';
+
+// Ô tiền: tự thêm dấu chấm phân cách nghìn, hiện số bằng chữ
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.money) {
+    const digits = t.value.replace(/[^\d]/g, '');
+    t.value = digits ? (+digits).toLocaleString('vi-VN') : '';
+    const say = document.getElementById('say_' + t.name);
+    if (say) say.textContent = digits ? moneyWords(+digits) : '';
+  }
+  if (t.id === 'q') doSearch(t.value);
+  if (t.id === 'qct') { ctQuery = t.value; liveList('ctlist', () => { const k = nd(ctQuery); return DB.ct.filter(c => !k || nd(c.ten).includes(k) || leadersOfCT(c.id).some(n => nd(n).includes(k))).map(c => ctItem(c, ctQuery)).join('') || '<div class="card muted center">Không tìm thấy.</div>'; }); }
+  if (t.id === 'qdt') { dtQuery = t.value; liveList('dtlist', () => { const k = nd(dtQuery); return leaders().filter(n => !k || nd(n).includes(k)).map(n => dtItem(n, dtQuery)).join('') || '<div class="card muted center">Không tìm thấy.</div>'; }); }
+  if (t.form && t.form.id === 'sheetForm' && (t.name === 'kl' || t.name === 'dg' || t.name === 'tt')) updCalc(t.form);
+});
+function liveList(id, fn) { const el = document.getElementById(id); if (el) el.innerHTML = fn(); }
+function updCalc(f) {
+  const kl = parseNum(f.kl.value), dg = parseNum(f.dg.value);
+  const out = f.querySelector('#calcOut');
+  if (out) out.textContent = fmt(kl && dg ? kl * dg : parseNum(f.tt ? f.tt.value : 0));
+}
+
+/* --------- Form: công trình --------- */
+function formCT(id) {
+  const c = id ? ctById(id) : null;
+  openSheet(c ? 'Sửa công trình' : 'Thêm công trình', fld('ten', 'Tên công trình', c ? c.ten : '', { req: true, ph: 'Ví dụ: Công trình A' }) + fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', c ? c.ghiChu : '', { ph: 'Lý trình, địa điểm…' }),
+    d => {
+      const ten = d.ten.trim(); if (!ten) return false;
+      const dup = DB.ct.find(x => sameName(x.ten, ten) && x.id !== id);
+      if (dup) { toast('Đã có công trình trùng tên này'); return false; }
+      if (c) { c.ten = ten; c.ghiChu = d.ghiChu; save(); render(); toast('Đã lưu'); }
+      else { const n = { id: uid(), ten, ghiChu: d.ghiChu }; DB.ct.push(n); save(); toast('Đã thêm công trình'); go('ct/' + n.id); }
+    });
+}
+
+/* --------- Form: công việc giao khoán --------- */
+const UNITS = ['m2', 'm3', 'm', 'md', 'tấn', 'cái', 'công', 'rọ', 'm3 rọ', 'km', 'tim'];
+function formHM(ctId, id) {
+  const h = id ? DB.hm.find(x => x.id === id) : null;
+  if (h) ctId = h.ctId;
+  const jobNames = [...new Set(DB.hm.map(x => x.ten))];
+  openSheet(h ? 'Sửa công việc' : 'Thêm công việc giao khoán',
+    ctSelect(ctId) +
+    fld('ten', 'Tên công việc', h ? h.ten : '', { req: true, list: 'dlJob', ph: 'Ví dụ: Láng nhựa' }) + dlist('dlJob', jobNames) +
+    `<div class="row2">${fld('kl', 'Khối lượng', h && h.kl ? String(h.kl).replace('.', ',') : '', { dec: true, ph: '0' })}${fld('dv', 'Đơn vị', h ? h.dv : '', { list: 'dlUnit', ph: 'm2' })}</div>` + dlist('dlUnit', UNITS) +
+    fld('dg', 'Đơn giá khoán (đồng)', h && h.dg ? fmtN(h.dg) : '', { money: true, ph: '0' }) +
+    `<div class="calc"><span>Thành tiền</span><b id="calcOut">${fmt(h ? ttHM(h) : 0)}</b></div>` +
+    fld('tt', 'Hoặc nhập thẳng thành tiền <small>(khi không có KL, đơn giá)</small>', h && !h.dg && h.tt ? fmtN(h.tt) : '', { money: true, ph: '0' }) +
+    fld('doi', 'Đội trưởng nhận khoán', h ? h.doi : '', { list: 'dlDoi', ph: 'Gõ tên hoặc chọn bên dưới' }) + dlist('dlDoi', leaders()) + picks('doi', leaders()),
+    d => {
+      if (!d.ctId) { toast('Hãy chọn công trình'); return false; }
+      const rec = { ctId: d.ctId, ten: d.ten.trim(), kl: parseNum(d.kl), dv: d.dv.trim(), dg: parseNum(d.dg), tt: parseNum(d.tt), doi: d.doi.trim() };
+      if (!rec.ten) return false;
+      if (h) Object.assign(h, rec); else DB.hm.push(Object.assign({ id: uid() }, rec));
+      save(); render(); toast(h ? 'Đã lưu công việc' : 'Đã thêm công việc');
+    }, { del: h ? 'del-hm' : '', delId: id });
+}
+
+/* --------- Form: tạm ứng --------- */
+function formTU(pre = {}, id) {
+  const t = id ? DB.tu.find(x => x.id === id) : null;
+  const doi = t ? t.doi : (pre.doi || '');
+  const ctId = t ? t.ctId : (pre.ct || '');
+  let ids = null;
+  if (doi && !ctId) { const s = sumDT(doi); if (s.byCT.length) ids = s.byCT.map(r => r.id); }
+  const sel = ctId || (ids && ids.length === 1 ? ids[0] : '');
+  const doiList = ctId ? leadersOfCT(ctId) : leaders();
+  openSheet(t ? 'Sửa lần tạm ứng' : 'Nhập tạm ứng',
+    fld('doi', 'Đội trưởng nhận tiền', doi, { req: true, list: 'dlDoi', ph: 'Gõ tên hoặc chọn bên dưới' }) + dlist('dlDoi', leaders()) + picks('doi', doiList.length ? doiList : leaders()) +
+    `<div id="ctSelWrap">${ctSelect(sel, ids)}</div>` +
+    fld('tien', 'Số tiền tạm ứng (đồng)', t ? fmtN(t.tien) : '', { money: true, req: true, ph: '0' }) +
+    `<div class="row2">${fld('ngay', 'Ngày', t ? t.ngay : todayISO(), { type: 'date', req: true })}${fld('ghiChu', 'Ghi chú', t ? t.ghiChu : '', { ph: 'Đợt 1, chuyển khoản…' })}</div>`,
+    d => {
+      const rec = { doi: d.doi.trim(), ctId: d.ctId, tien: parseNum(d.tien), ngay: d.ngay || todayISO(), ghiChu: d.ghiChu.trim() };
+      if (!rec.doi) { toast('Hãy nhập tên đội trưởng'); return false; }
+      if (!rec.ctId) { toast('Hãy chọn công trình'); return false; }
+      if (!(rec.tien > 0)) { toast('Số tiền phải lớn hơn 0'); return false; }
+      const known = leaders().find(n => sameName(n, rec.doi)); if (known) rec.doi = known;
+      if (t) Object.assign(t, rec); else DB.tu.push(Object.assign({ id: uid() }, rec));
+      save(); render();
+      const s = sumDT(rec.doi);
+      toast(`Đã lưu. ${rec.doi} còn phải trả ${fmt(s.con)}`);
+    }, { del: t ? 'del-tu' : '', delId: id, noFocus: !!doi });
+  // Khi đổi đội trưởng: lọc lại danh sách công trình của đội đó
+  const inp = $('#f_doi');
+  const refilter = () => {
+    const s = sumDT(inp.value);
+    const cur = $('#f_ctId').value;
+    const list = s.byCT.length ? s.byCT.map(r => r.id) : null;
+    $('#ctSelWrap').innerHTML = ctSelect(list && list.length === 1 ? list[0] : (list && !list.includes(cur) ? '' : cur), list);
+  };
+  if (!ctId) inp.addEventListener('change', refilter);
+  inp._refilter = ctId ? null : refilter;
+}
+
+/* --------- Form: đội trưởng (đổi tên, SĐT) --------- */
+function formDT(name) {
+  openSheet('Thông tin đội trưởng', fld('ten', 'Họ tên', name, { req: true }) + fld('sdt', 'Số điện thoại', DB.phone[nd(name)] || '', { type: 'tel', ph: '09xx xxx xxx' }) +
+    '<div class="hint muted">Đổi tên sẽ cập nhật cho tất cả công việc và tạm ứng của người này.</div><br>',
+    d => {
+      const nn = d.ten.trim(); if (!nn) return false;
+      const k = nd(name);
+      DB.hm.forEach(h => { if (nd(h.doi) === k) h.doi = nn; });
+      DB.tu.forEach(t => { if (nd(t.doi) === k) t.doi = nn; });
+      delete DB.phone[k];
+      if (d.sdt.trim()) DB.phone[nd(nn)] = d.sdt.trim();
+      save(); toast('Đã lưu');
+      if (nd(nn) !== k) go('dt/' + encodeURIComponent(nn)); else render();
+    });
+}
+
+/* ================== SỰ KIỆN CHUNG ================== */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  switch (a) {
+    case 'back': history.length > 1 ? history.back() : go('home'); break;
+    case 'close-sheet': closeSheet(); break;
+    case 'voice': openVoice(); break;
+    case 'voice-search': voiceSearch(b.dataset.for); break;
+    case 'clear': {
+      const f = b.dataset.for;
+      if (f === 'q') homeQuery = ''; if (f === 'qct') ctQuery = ''; if (f === 'qdt') dtQuery = '';
+      render(); const i = document.getElementById(f); if (i) i.focus(); break;
+    }
+    case 'add-ct': formCT(); break;
+    case 'edit-ct': formCT(id); break;
+    case 'del-ct': {
+      const c = ctById(id), s = sumCT(id);
+      if (confirm(`Xoá "${c.ten}"?\nSẽ xoá luôn ${DB.hm.filter(h => h.ctId === id).length} công việc và ${DB.tu.filter(t => t.ctId === id).length} lần tạm ứng (${fmt(s.ung)}).`)) {
+        DB.ct = DB.ct.filter(x => x.id !== id); DB.hm = DB.hm.filter(h => h.ctId !== id); DB.tu = DB.tu.filter(t => t.ctId !== id);
+        save(); toast('Đã xoá công trình'); go('ct');
+      }
+      break;
+    }
+    case 'add-hm': formHM(b.dataset.ct); break;
+    case 'edit-hm': formHM(null, id); break;
+    case 'del-hm': if (confirm('Xoá công việc này?')) { DB.hm = DB.hm.filter(h => h.id !== id); save(); closeSheet(); render(); toast('Đã xoá'); } break;
+    case 'add-tu':
+      if (!DB.ct.length) { toast('Hãy thêm công trình trước'); formCT(); break; }
+      formTU({ ct: b.dataset.ct, doi: b.dataset.doi }); break;
+    case 'edit-tu': formTU({}, id); break;
+    case 'del-tu': if (confirm('Xoá lần tạm ứng này?')) { DB.tu = DB.tu.filter(t => t.id !== id); save(); closeSheet(); render(); toast('Đã xoá'); } break;
+    case 'edit-dt': formDT(b.dataset.name); break;
+    case 'pick': {
+      const wrap = b.closest('.picks'); const inp = wrap.parentElement.querySelector(`[name="${wrap.dataset.target}"]`);
+      inp.value = b.dataset.v; wrap.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      if (inp._refilter) inp._refilter();
+      break;
+    }
+    case 'tuf': tuFilter = b.dataset.v; render(); break;
+    case 'import': $('#fileExcel').value = ''; $('#fileExcel').click(); break;
+    case 'template': downloadTemplate(); break;
+    case 'report': exportReport(); break;
+    case 'backup': backup(); break;
+    case 'restore': $('#fileBackup').value = ''; $('#fileBackup').click(); break;
+    case 'wipe':
+      if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này?') && confirm('Chắc chắn chưa? Hãy sao lưu trước nếu cần.')) { DB = { ct: [], hm: [], tu: [], phone: {} }; save(); toast('Đã xoá toàn bộ'); go('home'); render(); }
+      break;
+    case 'demo': loadDemo(); break;
+    case 'do-import': applyImport(b.dataset.mode); break;
+    case 'v-close': closeVoice(); break;
+    case 'v-again': listenVoice(); break;
+    case 'v-speak': speak(b.dataset.say); break;
+    case 'v-go': closeVoice(); if (location.hash.slice(1) === b.dataset.to) render(); else go(b.dataset.to); break;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'q') e.target.blur();
+  if (e.key === 'Escape') { if (!$('#voice').hidden) closeVoice(); else closeSheet(); }
+});
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2800);
+}
+
+/* ================== EXCEL ================== */
+const XL = () => { if (!window.XLSX) { toast('Đang tải bộ đọc Excel, thử lại sau giây lát'); return null; } return window.XLSX; };
+
+function headerKind(cell) {
+  const s = nd(cell);
+  if (!s) return null;
+  if (/^(stt|tt|so tt)$/.test(s)) return 'stt';
+  if (/thanh tien/.test(s)) return 'tt';
+  if (/don gia/.test(s)) return 'dg';
+  if (/khoi luong|^kl$/.test(s)) return 'kl';
+  if (/don vi|^dvt$|^dv$/.test(s)) return 'dv';
+  if (/doi truong|nguoi nhan|to truong|^doi$|doi thi cong|nhan khoan/.test(s)) return 'doi';
+  if (/so tien|tien tam ung|tam ung|^tien$/.test(s)) return 'tien';
+  if (/^ngay|ngay ung|ngay tam ung/.test(s)) return 'ngay';
+  if (/ghi chu|dien giai|noi dung ung/.test(s)) return 'ghiChu';
+  if (/^(ten )?cong trinh$|ten cong trinh|^du an$|^goi thau$/.test(s)) return 'ct';
+  if (/hang muc|cong viec|noi dung|ten viec|danh muc/.test(s)) return 'ten';
+  return null;
+}
+function findHeader(rows) {
+  for (let r = 0; r < Math.min(rows.length, 15); r++) {
+    const map = {};
+    (rows[r] || []).forEach((c, i) => { const k = headerKind(c); if (k && map[k] == null) map[k] = i; });
+    const isJob = map.ten != null && (map.kl != null || map.dg != null || map.tt != null);
+    const isAdv = map.tien != null && map.doi != null && map.dg == null;
+    if (isJob || isAdv) return { r, map, type: isJob ? 'job' : 'adv' };
+  }
+  return null;
+}
+function toISO(v) {
+  if (v instanceof Date && !isNaN(v)) { const d = new Date(v.getTime() - v.getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10); }
+  if (typeof v === 'number' && window.XLSX) { const p = XLSX.SSF.parse_date_code(v); if (p) return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; }
+  const m = String(v || '').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+  return todayISO();
+}
+function parseWorkbook(wb) {
+  const out = { cts: [], jobs: [], advs: [], skipped: 0 };
+  const ctKey = new Map();
+  const getCT = name => { name = String(name).trim(); const k = nd(name); if (!ctKey.has(k)) { ctKey.set(k, name); out.cts.push(name); } return ctKey.get(k); };
+  wb.SheetNames.forEach(sn => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' });
+    const hd = findHeader(rows);
+    if (!hd) return;
+    const m = hd.map, cell = (row, k) => m[k] == null ? '' : row[m[k]];
+    let curCT = null, curDoi = '';
+    for (let r = hd.r + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (hd.type === 'adv') {
+        const tien = parseNum(cell(row, 'tien')), doi = String(cell(row, 'doi')).trim();
+        if (!tien || !doi) { if (row.some(v => v !== '')) out.skipped++; continue; }
+        out.advs.push({ doi, ct: cell(row, 'ct') ? getCT(cell(row, 'ct')) : '', tien, ngay: toISO(cell(row, 'ngay')), ghiChu: String(cell(row, 'ghiChu') || '').trim() });
+        continue;
+      }
+      const ten = String(cell(row, 'ten')).trim();
+      const kl = parseNum(cell(row, 'kl')), dg = parseNum(cell(row, 'dg')), tt = parseNum(cell(row, 'tt'));
+      const doi = String(cell(row, 'doi') || '').trim();
+      const ctCol = m.ct != null ? String(cell(row, 'ct')).trim() : '';
+      if (!ten) { continue; }
+      const nt = nd(ten);
+      if (/^(tong cong|tong so|tong|cong)(\s*:|\s*$|\s+(tien|chi phi|gia tri|cac))/.test(nt) && !kl && !dg) continue;
+      const ctLike = /^(cong trinh|ct[\s.:\d]|goi thau|du an|hang muc cong trinh|[ivx]+[.\s)])/.test(nt);
+      if (!ctCol && !kl && !dg && (ctLike || (!tt && !curCT))) {
+        // Dòng tiêu đề nhóm = tên công trình (có thể kèm ô tổng tiền)
+        curCT = getCT(ten.replace(/^[IVX]+[.\s)]+/, '').trim() || ten); curDoi = doi; continue;
+      }
+      const ct = ctCol ? getCT(ctCol) : (curCT || getCT(sn));
+      out.jobs.push({ ct, ten, kl, dv: String(cell(row, 'dv') || '').trim(), dg, tt: (kl && dg) ? 0 : tt, doi: doi || (ctCol ? '' : curDoi) });
+    }
+  });
+  return out;
+}
+let pendingImport = null;
+$('#fileExcel').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const X = XL(); if (!X) return;
+  try {
+    const buf = await f.arrayBuffer();
+    const wb = X.read(buf, { type: 'array', cellDates: true });
+    const res = parseWorkbook(wb);
+    if (!res.jobs.length && !res.advs.length) {
+      openSheet('Không đọc được file', `<div class="note">Không tìm thấy dòng tiêu đề phù hợp. File cần có các cột: <b>Hạng mục</b>, <b>Khối lượng</b>, <b>Đơn vị</b>, <b>Đơn giá</b>, <b>Thành tiền</b>, <b>Đội trưởng</b>.</div><button type="button" class="btn ok block" data-act="template">${ic('down')} Tải file mẫu</button>`, null);
+      return;
+    }
+    pendingImport = res; showImportPreview(res, f.name);
+  } catch (err) { console.error(err); toast('Lỗi đọc file: ' + err.message); }
+});
+function showImportPreview(res, fname) {
+  const tot = res.jobs.reduce((s, j) => s + ((j.kl && j.dg) ? round(j.kl * j.dg) : round(j.tt)), 0);
+  const totU = res.advs.reduce((s, a) => s + round(a.tien), 0);
+  let rows = '';
+  res.cts.forEach(ct => {
+    const js = res.jobs.filter(j => j.ct === ct);
+    if (!js.length) return;
+    rows += `<tr class="ct"><td colspan="3">${esc(ct)}</td></tr>` + js.map(j => `<tr><td>${esc(j.ten)}${j.doi ? `<br><span class="muted">${esc(j.doi)}</span>` : ''}</td><td class="n">${j.kl ? fmtKL(j.kl) + ' ' + esc(j.dv) + '<br>' : ''}${j.dg ? '× ' + fmtN(j.dg) : ''}</td><td class="n"><b>${fmtN((j.kl && j.dg) ? j.kl * j.dg : j.tt)}</b></td></tr>`).join('');
+  });
+  const noDoi = res.jobs.filter(j => !j.doi).length;
+  const hasData = DB.ct.length > 0;
+  openSheet('Kiểm tra trước khi nhập', `
+    <div class="note b">File <b>${esc(fname)}</b>: ${res.cts.length} công trình, ${res.jobs.length} công việc (${fmt(tot)})${res.advs.length ? `, ${res.advs.length} lần tạm ứng (${fmt(totU)})` : ''}.</div>
+    ${noDoi ? `<div class="note">${noDoi} công việc chưa có tên đội trưởng — có thể bổ sung sau bằng cách bấm vào công việc.</div>` : ''}
+    ${res.skipped ? `<div class="note">Bỏ qua ${res.skipped} dòng thiếu số tiền hoặc tên.</div>` : ''}
+    <div style="max-height:40vh;overflow:auto;margin-bottom:14px"><table class="pv"><tr><th>Công việc</th><th class="n">KL × Đơn giá</th><th class="n">Thành tiền</th></tr>${rows}</table></div>
+    <button type="button" class="btn ok block" data-act="do-import" data-mode="merge">${ic('plus')} ${hasData ? 'Thêm vào dữ liệu hiện có' : 'Nhập dữ liệu'}</button>
+    ${hasData ? `<div class="hint muted" style="margin:6px 2px 12px">Công trình trùng tên sẽ được gộp; công việc trùng (cùng tên, cùng đội) sẽ được cập nhật số liệu mới.</div>
+    <button type="button" class="btn danger-ghost block" data-act="do-import" data-mode="replace">Thay thế toàn bộ dữ liệu cũ</button>` : ''}`, null);
+}
+function applyImport(mode) {
+  const res = pendingImport; if (!res) return;
+  if (mode === 'replace') { if (!confirm('Xoá hết dữ liệu cũ và thay bằng file này?')) return; DB = { ct: [], hm: [], tu: [], phone: DB.phone || {} }; }
+  const idOf = name => {
+    let c = DB.ct.find(x => sameName(x.ten, name));
+    if (!c) { c = { id: uid(), ten: name, ghiChu: '' }; DB.ct.push(c); }
+    return c.id;
+  };
+  let add = 0, upd = 0;
+  const old = new Set(DB.hm.map(h => h.id)); // chỉ cập nhật bản ghi đã có từ trước, không gộp các dòng trong cùng 1 file
+  res.jobs.forEach(j => {
+    const ctId = idOf(j.ct);
+    const ex = DB.hm.find(h => old.has(h.id) && h.ctId === ctId && sameName(h.ten, j.ten) && sameName(h.doi, j.doi));
+    const rec = { ctId, ten: j.ten, kl: j.kl, dv: j.dv, dg: j.dg, tt: j.tt, doi: j.doi };
+    if (ex) { Object.assign(ex, rec); old.delete(ex.id); upd++; } else { DB.hm.push(Object.assign({ id: uid() }, rec)); add++; }
+  });
+  let adv = 0;
+  res.advs.forEach(a => {
+    let ctId = a.ct ? idOf(a.ct) : '';
+    if (!ctId) { const s = sumDT(a.doi); if (s.byCT.length === 1) ctId = s.byCT[0].id; }
+    if (!ctId) return;
+    const dup = DB.tu.find(t => t.ctId === ctId && sameName(t.doi, a.doi) && t.ngay === a.ngay && round(t.tien) === round(a.tien));
+    if (!dup) { DB.tu.push({ id: uid(), doi: a.doi, ctId, tien: a.tien, ngay: a.ngay, ghiChu: a.ghiChu }); adv++; }
+  });
+  save(); pendingImport = null; closeSheet();
+  toast(`Đã nhập: ${add} công việc mới${upd ? `, cập nhật ${upd}` : ''}${adv ? `, ${adv} tạm ứng` : ''}`);
+  go('home'); render();
+}
+function styleSheet(ws, widths) { ws['!cols'] = widths.map(w => ({ wch: w })); return ws; }
+function downloadTemplate() {
+  const X = XL(); if (!X) return;
+  const a = [
+    ['Hạng mục', 'Khối lượng', 'Đơn vị', 'Đơn giá', 'Thành tiền', 'Đội trưởng'],
+    ['Công trình A', '', '', '', '', ''],
+    ['Láng nhựa', 1200, 'm2', 25000, { f: 'B3*D3' }, 'Nguyễn Văn Hùng'],
+    ['Bê tông kè', 85.5, 'm3', 450000, { f: 'B4*D4' }, 'Nguyễn Văn Hùng'],
+    ['Bê tông lề', 40, 'm3', 420000, { f: 'B5*D5' }, 'Trần Văn Nam'],
+    ['Xếp rọ đá', 60, 'rọ', 180000, { f: 'B6*D6' }, 'Trần Văn Nam'],
+    ['Công trình B', '', '', '', '', ''],
+    ['Láng nhựa', 900, 'm2', 25000, { f: 'B8*D8' }, 'Lê Văn Bình'],
+    ['Bê tông kè', 50, 'm3', 450000, { f: 'B9*D9' }, 'Nguyễn Văn Hùng'],
+  ];
+  const ws = X.utils.aoa_to_sheet(a);
+  const t = [['Ngày', 'Đội trưởng', 'Công trình', 'Số tiền', 'Ghi chú'], [new Date(), 'Nguyễn Văn Hùng', 'Công trình A', 20000000, 'Tạm ứng đợt 1']];
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, styleSheet(ws, [26, 12, 8, 12, 14, 22]), 'Giao khoan');
+  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(t, { cellDates: true }), [12, 22, 20, 14, 20]), 'Tam ung');
+  X.writeFile(wb, 'Mau_giao_khoan.xlsx');
+  toast('Đã tải file mẫu — xem trong mục Tải xuống');
+}
+function exportReport() {
+  const X = XL(); if (!X) return;
+  if (!DB.ct.length) { toast('Chưa có dữ liệu để xuất'); return; }
+  const wb = X.utils.book_new();
+  const all = sumAll();
+  const s1 = [['TỔNG HỢP GIAO KHOÁN THEO CÔNG TRÌNH'], ['Ngày lập: ' + new Date().toLocaleDateString('vi-VN')], [],
+    ['STT', 'Công trình', 'Đội trưởng', 'Tổng giao khoán', 'Đã tạm ứng', 'Còn phải trả']];
+  DB.ct.forEach((c, i) => { const s = sumCT(c.id); s1.push([i + 1, c.ten, leadersOfCT(c.id).join(', '), s.giao, s.ung, s.con]); });
+  s1.push(['', 'TỔNG CỘNG', '', all.giao, all.ung, all.con]);
+  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(s1), [6, 30, 30, 16, 16, 16]), 'TH cong trinh');
+  const s2 = [['TỔNG HỢP THEO ĐỘI TRƯỞNG'], [], ['STT', 'Đội trưởng', 'Công trình', 'Giao khoán', 'Đã tạm ứng', 'Còn phải trả']];
+  leaders().forEach((n, i) => {
+    const s = sumDT(n);
+    s2.push([i + 1, n, `${s.byCT.length} công trình`, s.giao, s.ung, s.con]);
+    s.byCT.forEach(r => s2.push(['', '', '  - ' + r.ten, r.giao, r.ung, r.con]));
+  });
+  s2.push(['', 'TỔNG CỘNG', '', all.giao, all.ung, all.con]);
+  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(s2), [6, 24, 30, 16, 16, 16]), 'TH doi truong');
+  const s3 = [['Hạng mục', 'Khối lượng', 'Đơn vị', 'Đơn giá', 'Thành tiền', 'Đội trưởng']];
+  DB.ct.forEach(c => { s3.push([c.ten, '', '', '', sumCT(c.id).giao, '']); DB.hm.filter(h => h.ctId === c.id).forEach(h => s3.push([h.ten, h.kl || '', h.dv || '', h.dg || '', ttHM(h), h.doi || ''])); });
+  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(s3), [30, 12, 8, 12, 16, 22]), 'Chi tiet giao khoan');
+  const s4 = [['Ngày', 'Đội trưởng', 'Công trình', 'Số tiền', 'Ghi chú']];
+  DB.tu.slice().sort((a, b) => (a.ngay || '').localeCompare(b.ngay || '')).forEach(t => s4.push([fmtDate(t.ngay), t.doi, ctName(t.ctId), round(t.tien), t.ghiChu || '']));
+  s4.push(['', 'TỔNG CỘNG', '', all.ung, '']);
+  X.utils.book_append_sheet(wb, styleSheet(X.utils.aoa_to_sheet(s4), [12, 24, 28, 16, 24]), 'Tam ung');
+  X.writeFile(wb, `Bao_cao_khoan_${todayISO()}.xlsx`);
+  toast('Đã xuất báo cáo Excel');
+}
+function backup() {
+  const blob = new Blob([JSON.stringify(DB, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Sao_luu_khoan_${todayISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Đã tải file sao lưu');
+}
+$('#fileBackup').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || !Array.isArray(d.ct) || !Array.isArray(d.hm) || !Array.isArray(d.tu)) throw new Error('File không đúng định dạng sao lưu');
+    if (!confirm(`Khôi phục ${d.ct.length} công trình, ${d.hm.length} công việc, ${d.tu.length} tạm ứng?\nDữ liệu hiện tại sẽ bị thay thế.`)) return;
+    DB = Object.assign({ phone: {} }, d); save(); toast('Đã khôi phục'); go('home'); render();
+  } catch (err) { toast('Lỗi: ' + err.message); }
+});
+function loadDemo() {
+  const A = uid(), B = uid();
+  DB = {
+    ct: [{ id: A, ten: 'Công trình A', ghiChu: 'Dữ liệu mẫu' }, { id: B, ten: 'Công trình B', ghiChu: 'Dữ liệu mẫu' }],
+    hm: [
+      { id: uid(), ctId: A, ten: 'Láng nhựa', kl: 1200, dv: 'm2', dg: 25000, doi: 'Nguyễn Văn Hùng' },
+      { id: uid(), ctId: A, ten: 'Bê tông kè', kl: 85.5, dv: 'm3', dg: 450000, doi: 'Nguyễn Văn Hùng' },
+      { id: uid(), ctId: A, ten: 'Bê tông lề', kl: 40, dv: 'm3', dg: 420000, doi: 'Trần Văn Nam' },
+      { id: uid(), ctId: A, ten: 'Xếp rọ đá', kl: 60, dv: 'rọ', dg: 180000, doi: 'Trần Văn Nam' },
+      { id: uid(), ctId: B, ten: 'Láng nhựa', kl: 900, dv: 'm2', dg: 25000, doi: 'Lê Văn Bình' },
+      { id: uid(), ctId: B, ten: 'Bê tông kè', kl: 50, dv: 'm3', dg: 450000, doi: 'Nguyễn Văn Hùng' },
+    ],
+    tu: [
+      { id: uid(), doi: 'Nguyễn Văn Hùng', ctId: A, tien: 30000000, ngay: todayISO().slice(0, 8) + '01', ghiChu: 'Đợt 1' },
+      { id: uid(), doi: 'Trần Văn Nam', ctId: A, tien: 15000000, ngay: todayISO().slice(0, 8) + '05', ghiChu: 'Đợt 1' },
+      { id: uid(), doi: 'Lê Văn Bình', ctId: B, tien: 10000000, ngay: todayISO(), ghiChu: '' },
+    ],
+    phone: {},
+  };
+  save(); toast('Đã nạp dữ liệu mẫu'); render();
+}
+
+/* ================== GIỌNG NÓI ================== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, lastAns = null;
+
+function voiceUI(state, heard, ansHTML) {
+  const el = $('#voice');
+  el.innerHTML = `<div class="voice-top"><b style="font-size:1.1rem">Hỏi bằng giọng nói</b><button class="x" data-act="v-close" aria-label="Đóng">${ic('x')}</button></div>
+    <div class="v-center">
+      ${ansHTML || ''}
+      <button class="v-mic ${state === 'listen' ? 'live' : ''}" data-act="v-again" aria-label="Nói">${ic('mic')}</button>
+      <div class="v-status">${state === 'listen' ? 'Đang nghe… mời nói' : state === 'nosr' ? 'Máy này chưa hỗ trợ nhận giọng nói' : ansHTML ? 'Bấm micro để hỏi tiếp' : 'Bấm vào micro rồi nói'}</div>
+      <div class="v-heard">${heard ? '“' + esc(heard) + '”' : ''}</div>
+      ${!ansHTML ? `<div class="v-ex"><b>Có thể hỏi:</b>“Công trình A còn phải trả bao nhiêu?”<br>“Đội anh Hùng đã tạm ứng bao nhiêu?”<br>“Tổng công ty còn nợ bao nhiêu?”<br>“Tìm bê tông kè”</div>` : ''}
+      <form class="v-type" id="vType"><input name="q" placeholder="Hoặc gõ câu hỏi vào đây…" autocomplete="off"><button>Hỏi</button></form>
+    </div>`;
+  el.hidden = false; document.body.style.overflow = 'hidden';
+  $('#vType').addEventListener('submit', e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) answer(q); });
+}
+function openVoice() { voiceUI(SR ? 'idle' : 'nosr'); if (SR) listenVoice(); }
+function closeVoice() {
+  stopRec();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  $('#voice').hidden = true; $('#voice').innerHTML = ''; document.body.style.overflow = '';
+}
+function makeRec(onFinal, onInterim, onEnd) {
+  const r = new SR();
+  r.lang = 'vi-VN'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+  let finalText = '';
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+    }
+    onInterim && onInterim(finalText + interim);
+  };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Hãy cho phép ứng dụng dùng micro trong cài đặt trình duyệt'); else if (e.error === 'no-speech') toast('Chưa nghe thấy gì, hãy nói to hơn'); else if (e.error === 'network') toast('Nhận giọng nói cần có mạng Internet'); };
+  r.onend = () => { if (finalText.trim()) onFinal(finalText.trim()); onEnd && onEnd(finalText); };
+  return r;
+}
+function listenVoice() {
+  if (!SR) { voiceUI('nosr'); return; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  stopRec();
+  voiceUI('listen');
+  const me = makeRec(t => { if (rec === me) answer(t); }, t => { const h = $('.v-heard'); if (h && rec === me) h.textContent = '“' + t + '”'; },
+    t => { if (rec === me) { rec = null; if (!t.trim() && !$('#voice').hidden) voiceUI('idle'); } });
+  rec = me;
+  try { me.start(); } catch (e) { rec = null; voiceUI('idle'); }
+}
+function voiceSearch(inputId) {
+  if (!SR) { toast('Máy chưa hỗ trợ nhận giọng nói — hãy gõ chữ'); return; }
+  const inp = document.getElementById(inputId);
+  inp.placeholder = 'Đang nghe… mời nói tên cần tìm';
+  const btn = inp.parentElement.querySelector('.s-mic'); btn.style.background = 'var(--acc)'; btn.style.color = '#fff';
+  const r = makeRec(t => { inp.value = t.replace(/[.?!]$/, ''); inp.dispatchEvent(new Event('input', { bubbles: true })); },
+    t => { inp.value = t; }, () => { btn.style.background = ''; btn.style.color = ''; inp.placeholder = 'Tìm…'; });
+  try { r.start(); } catch (e) { }
+}
+function speak(text) {
+  if (!window.speechSynthesis || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'vi-VN'; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find(v => /^vi/i.test(v.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+// Hiểu câu hỏi: tìm đối tượng (công ty / công trình / đội trưởng / công việc) và ý hỏi (tổng / đã ứng / còn lại)
+const STOP = new Set(['cong', 'trinh', 'doi', 'anh', 'chi', 'ong', 'ba', 'chu', 'bac', 'co', 'em', 'truong', 'van', 'thi', 'xa', 'tuyen', 'duong']);
+function matchScore(textN, name) {
+  const words = ' ' + textN + ' ';
+  const nn = nd(name);
+  if (words.includes(' ' + nn + ' ')) return 10 + nn.length;
+  const toks = nn.split(' ').filter(Boolean);
+  const core = toks.filter(t => !STOP.has(t) || t.length === 1);
+  const last = toks[toks.length - 1];
+  let sc = 0;
+  if (last && words.includes(' ' + last + ' ') && (!STOP.has(last) || last.length === 1)) sc += 5;
+  const hit = core.filter(t => words.includes(' ' + t + ' ')).length;
+  if (core.length) sc += 4 * hit / core.length;
+  return sc;
+}
+function understand(q) {
+  const t = nd(q).replace(/[.,?!]/g, ' ').replace(/\s+/g, ' ');
+  const focus = /(con lai|con no|con phai|phai tra|chua tra|con thieu|con bao nhieu|thanh toan|no bao nhieu)/.test(t) ? 'con'
+    : /(tam ung|da ung|ung bao nhieu|da tra|da chi|ung roi)/.test(t) ? 'ung'
+    : /(giao khoan|tong|gia tri|bao nhieu tien|lam duoc|nhan khoan)/.test(t) ? 'giao' : 'all';
+  const wantSearch = /^(tim|tra cuu|tim kiem|xem)\b/.test(t);
+  let best = null;
+  const consider = (kind, id, name, bonus) => { const s = matchScore(t, name) + bonus; if (s >= 4 && (!best || s > best.s)) best = { kind, id, name, s }; };
+  const saysDoi = /\b(doi|anh|chi|ong|chu|bac|to truong)\b/.test(t);
+  const saysCT = /cong trinh|du an|goi/.test(t);
+  DB.ct.forEach(c => consider('ct', c.id, c.ten, saysCT ? 1 : 0));
+  leaders().forEach(n => consider('dt', n, n, saysDoi && !saysCT ? 1 : 0));
+  if (!best && /(cong ty|tat ca|toan bo|tong hop|toan cong ty|chung)/.test(t)) return { kind: 'all', focus };
+  if (!best && !wantSearch && /(tong|bao nhieu)/.test(t) && !DB.hm.some(h => t.includes(nd(h.ten)))) return { kind: 'all', focus };
+  if (best) return Object.assign(best, { focus });
+  const term = t.replace(/^(tim kiem|tim|tra cuu|xem)\s*/, '').replace(/\b(bao nhieu|tien|o dau|cua|nhung|cac)\b/g, '').trim();
+  return { kind: 'search', term, focus };
+}
+function sentence(subject, s, focus) {
+  const con = s.con < 0 ? `đã ứng vượt ${moneyWords(-s.con)}` : `còn phải trả ${moneyWords(s.con)}`;
+  if (focus === 'ung') return `${subject} đã tạm ứng ${moneyWords(s.ung)}, trên tổng giao khoán ${moneyWords(s.giao)}, ${con}.`;
+  if (focus === 'con') return `${subject} ${con}. Tổng giao khoán ${moneyWords(s.giao)}, đã tạm ứng ${moneyWords(s.ung)}.`;
+  return `${subject} có tổng giao khoán ${moneyWords(s.giao)}, đã tạm ứng ${moneyWords(s.ung)}, ${con}.`;
+}
+function ansCard(q, text, s, link, linkLabel) {
+  return `<div class="v-ans"><div class="q">Bạn hỏi: “${esc(q)}”</div><div class="a">${esc(text)}</div>
+    ${s ? `<div class="stats"><div class="stat"><span class="k">Giao khoán</span><span class="v pri">${fmt(s.giao)}</span></div><div class="stat"><span class="k">Đã tạm ứng</span><span class="v ok">${fmt(s.ung)}</span></div><div class="stat"><span class="k">${s.con < 0 ? 'Ứng vượt' : 'Còn phải trả'}</span><span class="v bad">${fmt(Math.abs(s.con))}</span></div></div>` : ''}
+    <div class="btns">${link ? `<button class="btn" data-act="v-go" data-to="${esc(link)}">${linkLabel || 'Xem chi tiết'}</button>` : ''}<button class="btn light" data-act="v-speak" data-say="${esc(text)}">${ic('speaker')} Đọc lại</button></div></div>`;
+}
+function stopRec() { const r = rec; rec = null; try { r && r.abort(); } catch (e) { } }
+function answer(q) {
+  stopRec();
+  if (!DB.ct.length) { const m = 'Chưa có dữ liệu. Hãy nhập file Excel hoặc thêm công trình trước.'; voiceUI('done', '', ansCard(q, m)); speak(m); return; }
+  const u = understand(q);
+  let text, s = null, link = '', label = '';
+  if (u.kind === 'all') { s = sumAll(); text = sentence(`Toàn công ty, ${DB.ct.length} công trình,`, s, u.focus); link = 'home'; label = 'Về trang chủ'; }
+  else if (u.kind === 'ct') { s = sumCT(u.id); text = sentence(ctName(u.id), s, u.focus); link = 'ct/' + u.id; }
+  else if (u.kind === 'dt') { s = sumDT(u.id); text = sentence(`Đội ${u.id}, nhận ${s.byCT.length} công trình,`, s, u.focus); link = 'dt/' + encodeURIComponent(u.id); }
+  else {
+    const k = u.term;
+    const jobs = k ? DB.hm.filter(h => nd(h.ten).includes(k) || k.includes(nd(h.ten))) : [];
+    if (jobs.length) {
+      const tot = jobs.reduce((a, h) => a + ttHM(h), 0);
+      const cts = [...new Set(jobs.map(h => ctName(h.ctId)))];
+      text = `Tìm thấy ${jobs.length} công việc "${jobs[0].ten}" ở ${cts.length} công trình: ${cts.join(', ')}. Tổng thành tiền ${moneyWords(tot)}.`;
+      homeQuery = jobs[0].ten; link = 'home'; label = 'Xem danh sách';
+    } else {
+      text = 'Xin lỗi, tôi chưa hiểu câu hỏi. Hãy nói rõ tên công trình hoặc tên đội trưởng, ví dụ: đội anh Hùng còn lại bao nhiêu.';
+    }
+  }
+  lastAns = text;
+  voiceUI('done', '', ansCard(q, text, s, link, label));
+  speak(text.replace(/"/g, ''));
+}
+
+/* ================== KHỞI ĐỘNG ================== */
+render();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+}
+if (window.speechSynthesis) speechSynthesis.getVoices();

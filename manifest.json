@@ -1,0 +1,17 @@
+{
+  "name": "Theo dõi khoán nhân công",
+  "short_name": "Khoán NC",
+  "description": "Theo dõi giao khoán, tạm ứng và công nợ đội trưởng theo công trình",
+  "lang": "vi",
+  "start_url": "./index.html#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F5F9",
+  "theme_color": "#0B4F8A",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

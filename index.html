@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B4F8A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Khoán NC">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Theo dõi khoán nhân công</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main id="app" class="app"></main>
+<nav class="tabbar" id="tabbar"></nav>
+<div id="sheet" class="sheet-wrap" hidden></div>
+<div id="voice" class="voice-wrap" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<input type="file" id="fileExcel" accept=".xlsx,.xls,.xlsm,.csv" hidden>
+<input type="file" id="fileBackup" accept=".json,application/json" hidden>
+<script src="lib/xlsx.full.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
