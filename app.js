@@ -1287,8 +1287,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const CHANGELOG = [
+  { v: '2.0.2', d: '16/12/2026', notes: ['Biểu đồ tròn/treemap: “Đã trả” và “Còn phải trả” thành hai biểu đồ riêng, không trộn chung một vòng tròn'] },
   { v: '2.0.1', d: '16/12/2026', notes: ['Biểu đồ tròn/treemap: tách “Đã trả” và “Còn phải trả” thành hai phần riêng (trước đây bị gộp thành tổng chi phí)'] },
   { v: '2.0.0', d: '16/12/2026', notes: ['Chọn nhiều: dòng khác đơn giá/đội/đơn vị với dòng chọn đầu bị mờ và không chọn được'] },
   { v: '1.9.9', d: '16/12/2026', notes: ['Tra công nợ: tính cả công việc/tạm ứng chưa ghi đội trưởng (trước đây bị sót), chữ chú thích rõ nét hơn'] },
