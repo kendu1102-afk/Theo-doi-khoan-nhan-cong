@@ -1053,8 +1053,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const CHANGELOG = [
+  { v: '1.3.2', d: '16/12/2026', notes: ['Nền chuyển sang tông xanh dương sáng hơn'] },
   { v: '1.3.1', d: '16/12/2026', notes: ['Các hộp nhập liệu cũng đổi sang nền navy sang trọng'] },
   { v: '1.3.0', d: '16/12/2026', notes: ['Giao diện mới: nền xanh navy chuyển sắc, lưới bản vẽ, điểm nhấn vàng đồng'] },
   { v: '1.2.3', d: '16/12/2026', notes: ['Bỏ ô “Tải file mẫu” ở trang chủ (vẫn có trong mục Thêm)'] },

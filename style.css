@@ -314,3 +314,35 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .sheet .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
 .sheet .btn.light{background:rgba(255,255,255,.14);color:#fff}
 .sheet .note{border:1px solid rgba(255,255,255,.2)}
+
+/* ===== Tông sáng hơn: xanh dương trong (ghi đè tông navy đậm) ===== */
+:root{--navy:#2F6DB0}
+html{background:#2F6DB0}
+body::before{background:
+    linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/32px 32px,
+    radial-gradient(900px 520px at 0% -5%,rgba(255,214,150,.35),transparent 60%),
+    radial-gradient(800px 600px at 105% 10%,rgba(150,210,255,.45),transparent 60%),
+    radial-gradient(700px 500px at 50% 110%,rgba(255,226,160,.25),transparent 60%),
+    linear-gradient(180deg,#4A8BD0 0%,#3474BA 50%,#2A64A6 100%)}
+.topbar{background:rgba(24,78,140,.86);border-bottom-color:rgba(245,208,138,.5)}
+.tabbar{background:rgba(22,72,130,.95);border-top-color:rgba(245,208,138,.45)}
+.tabbar a{color:#C9DAF0}
+.tabbar a.on{color:#FFE2A6}
+.hero{background:linear-gradient(135deg,#1F5FA6 0%,#164A86 100%);border-color:rgba(245,208,138,.55)}
+:root{--sh:0 8px 22px rgba(10,40,80,.22)}
+.app>.muted,#homeBody>.muted{color:rgba(255,255,255,.9)}
+.sec-title small{color:rgba(255,255,255,.8)}
+.sec-title a{color:#FFE2A6}
+.sheet-wrap{background:rgba(10,35,70,.45)}
+.sheet{background:
+    linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/28px 28px,
+    linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px) 0 0/28px 28px,
+    radial-gradient(500px 260px at 100% 0%,rgba(255,214,150,.30),transparent 65%),
+    linear-gradient(180deg,#3F80C6 0%,#2C68AC 100%)}
+.sheet .fld label{color:#FFE2A6}
+.sheet .fld .hint,.sheet .muted,.sheet .hint{color:rgba(255,255,255,.85)}
+.sheet .money-say{color:#B8F5CF}
+.sheet .pv td{border-color:rgba(255,255,255,.2)}
+.sheet .pv tr.ct td{background:rgba(255,226,166,.22);color:#FFE2A6}
+.voice-wrap{background:linear-gradient(180deg,#2A64A6 0%,#3F80C6 100%)}
