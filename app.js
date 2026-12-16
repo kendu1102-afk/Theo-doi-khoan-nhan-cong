@@ -785,12 +785,14 @@ const isRoman = v => { const t = String(v == null ? '' : v).trim().replace(/[.)]
 const toRoman = n => { const m = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let r = ''; m.forEach(([v, c]) => { while (n >= v) { r += c; n -= v; } }); return r; };
 const isTotalText = t => /^(tong cong|tong so|tong|cong)(\s*:|\s*$|\s+(tien|chi phi|gia tri|cac))/.test(nd(t));
 function parseWorkbook(wb) {
-  const out = { cts: [], ctIds: {}, jobs: [], advs: [], skipped: 0, jobIds: false, advIds: false };
+  const out = { cts: [], ctIds: {}, jobs: [], advs: [], skipped: 0, jobIds: false, advIds: false, cp: [], cpGroups: [], hd: [], hdUnits: [], ck: [] };
   const ctKey = new Map();
   const getCT = name => { name = String(name).trim(); const k = nd(name); if (!ctKey.has(k)) { ctKey.set(k, name); out.cts.push(name); } return ctKey.get(k); };
   wb.SheetNames.forEach(sn => {
-    if (/^th\b|tong hop|huong dan|chi phi|hoa don|cong no|khoi luong|chuyen tien/.test(nd(sn))) return; // sheet tổng hợp/hướng dẫn: chỉ để xem, không nhập
+    const nsn = nd(sn);
+    if (/^th\b|tong hop|huong dan|cong no|khoi luong/.test(nsn)) return; // sheet tổng hợp/hướng dẫn: chỉ để xem, không nhập
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' });
+    if (/chi phi|hoa don|chuyen tien/.test(nsn)) { parseCostSheet(nsn, rows, out); return; }
     const hd = findHeader(rows);
     if (!hd) return;
     const m = hd.map, cell = (row, k) => m[k] == null ? '' : row[m[k]];
@@ -836,7 +838,7 @@ $('#fileExcel').addEventListener('change', async e => {
     const buf = await f.arrayBuffer();
     const wb = X.read(buf, { type: 'array', cellDates: true });
     const res = parseWorkbook(wb);
-    if (!res.jobs.length && !res.advs.length && !res.cts.length) {
+    if (!res.jobs.length && !res.advs.length && !res.cts.length && !res.cp.length && !res.cpGroups.length && !res.hd.length && !res.ck.length) {
       openSheet('Không đọc được file', `<div class="note">Không tìm thấy dòng tiêu đề phù hợp. File cần có các cột: <b>STT</b>, <b>Hạng mục</b>, <b>Khối lượng</b>, <b>Đơn vị</b>, <b>Đơn giá</b>, <b>Thành tiền</b>, <b>Đội trưởng</b>.</div><button type="button" class="btn ok block" data-act="template">${ic('down')} Tải file mẫu</button>`, null);
       return;
     }
@@ -853,7 +855,9 @@ function showImportPreview(res, fname) {
     rows += `<tr class="ct"><td colspan="3">${toRoman(i + 1)}. ${esc(ct)}</td></tr>` + js.map(j => `<tr><td>${esc(j.ten)}${j.doi ? `<br><span class="muted">${esc(j.doi)}</span>` : ''}</td><td class="n">${j.kl ? fmtKL(j.kl) + ' ' + esc(j.dv) + '<br>' : ''}${j.dg ? '× ' + fmtN(j.dg) : ''}</td><td class="n"><b>${fmtN((j.kl && j.dg) ? j.kl * j.dg : j.tt)}</b></td></tr>`).join('');
   });
   const noDoi = res.jobs.filter(j => !j.doi).length;
-  const hasData = DB.ct.length > 0;
+  const hasData = DB.ct.length > 0 || DB.cp.length > 0 || DB.hd.length > 0 || DB.ck.length > 0;
+  const byFile = res.jobIds || res.cpIds || res.hdIds || res.ckIds;
+  const cost = costPreviewLines(res, st), hasK = res.cts.length || res.jobs.length || res.advs.length;
   const chg = [];
   if (st.ctNew) chg.push(`<b>${st.ctNew}</b> công trình mới`);
   if (st.ctRen) chg.push(`đổi tên <b>${st.ctRen}</b> công trình`);
@@ -863,24 +867,25 @@ function showImportPreview(res, fname) {
   if (st.tuAdd) chg.push(`thêm <b>${st.tuAdd}</b> lần tạm ứng`);
   if (st.tuUpd) chg.push(`sửa <b>${st.tuUpd}</b> lần tạm ứng`);
   if (st.tuDel) chg.push(`<span style="color:#FFB4AC">chuyển <b>${st.tuDel}</b> tạm ứng đã xoá trong file vào thùng rác</span>`);
+  chg.push(...cost.chg);
   openSheet('Kiểm tra trước khi nhập', `
-    <div class="note b">File <b>${esc(fname)}</b>: ${res.cts.length} công trình, ${res.jobs.length} công việc (${fmt(tot)})${res.advs.length ? `, ${res.advs.length} lần tạm ứng (${fmt(totU)})` : ''}.</div>
-    ${res.jobIds ? `<div class="note">File này xuất từ phần mềm: dữ liệu sẽ được <b>cập nhật theo file</b>.</div>` : ''}
+    <div class="note b">File <b>${esc(fname)}</b>:${hasK ? ` ${res.cts.length} công trình, ${res.jobs.length} công việc (${fmt(tot)})${res.advs.length ? `, ${res.advs.length} lần tạm ứng (${fmt(totU)})` : ''}.` : ''}${cost.info.map(x => '<br>' + x).join('')}</div>
+    ${byFile ? `<div class="note">File này xuất từ phần mềm: dữ liệu sẽ được <b>cập nhật theo file</b>.</div>` : ''}
     <div class="calc" style="display:block;font-weight:600;line-height:1.6">Sẽ thay đổi: ${chg.length ? chg.join(' · ') : 'không có gì khác so với dữ liệu hiện tại'}</div>
     ${noDoi ? `<div class="note">${noDoi} công việc chưa có tên đội trưởng — có thể bổ sung sau bằng cách bấm vào công việc.</div>` : ''}
     ${res.skipped ? `<div class="note">Bỏ qua ${res.skipped} dòng thiếu số tiền hoặc tên.</div>` : ''}
-    <div style="max-height:40vh;overflow:auto;margin-bottom:14px"><table class="pv"><tr><th>Công việc</th><th class="n">KL × Đơn giá</th><th class="n">Thành tiền</th></tr>${rows}</table></div>
-    <button type="button" class="btn ok block" data-act="do-import" data-mode="merge">${ic('plus')} ${res.jobIds ? 'Cập nhật theo file' : hasData ? 'Thêm vào dữ liệu hiện có' : 'Nhập dữ liệu'}</button>
-    ${hasData ? `<div class="hint muted" style="margin:6px 2px 12px">${res.jobIds ? `Dòng sửa trong file được cập nhật, dòng thêm được thêm mới, dòng đã xoá trong file chuyển vào thùng rác (giữ ${TRASH_DAYS} ngày). Công trình không có trong file giữ nguyên.` : 'Công trình trùng tên sẽ được gộp; công việc trùng (cùng tên, cùng đội) sẽ được cập nhật số liệu mới.'}</div>
-    <button type="button" class="btn danger-ghost block" data-act="do-import" data-mode="replace">Thay thế toàn bộ dữ liệu cũ</button>` : ''}`, null);
+    <div style="max-height:40vh;overflow:auto;margin-bottom:14px${rows ? '' : ';display:none'}"><table class="pv"><tr><th>Công việc</th><th class="n">KL × Đơn giá</th><th class="n">Thành tiền</th></tr>${rows}</table></div>
+    <button type="button" class="btn ok block" data-act="do-import" data-mode="merge">${ic('plus')} ${byFile ? 'Cập nhật theo file' : hasData ? 'Thêm vào dữ liệu hiện có' : 'Nhập dữ liệu'}</button>
+    ${hasData ? `<div class="hint muted" style="margin:6px 2px 12px">${byFile ? `Dòng sửa trong file được cập nhật, dòng thêm được thêm mới, dòng đã xoá trong file chuyển vào thùng rác (giữ ${TRASH_DAYS} ngày). Công trình, loại chi phí, đơn vị không có trong file giữ nguyên.` : 'Công trình trùng tên sẽ được gộp; công việc trùng (cùng tên, cùng đội) sẽ được cập nhật số liệu mới.'}</div>
+    <button type="button" class="btn danger-ghost block" data-act="do-import" data-mode="replace">Thay thế dữ liệu cũ bằng file này</button>` : ''}`, null);
 }
 // Áp dụng file Excel vào dữ liệu. dry = true: chỉ đếm thay đổi để xem trước, không lưu.
 function applyImport(mode, dry) {
   const res = pendingImport; if (!res) return {};
   if (mode === 'replace' && !dry && !confirm(`Chuyển dữ liệu cũ vào thùng rác (giữ ${TRASH_DAYS} ngày) và thay bằng file này?`)) return {};
   const bak = dry ? JSON.stringify(DB) : null;
-  if (mode === 'replace') trashKhoan();
-  const st = { ctNew: 0, ctRen: 0, add: 0, upd: 0, del: 0, tuAdd: 0, tuUpd: 0, tuDel: 0 };
+  if (mode === 'replace' && (res.cts.length || res.jobs.length || res.advs.length)) trashKhoan();
+  const st = { ctNew: 0, ctRen: 0, add: 0, upd: 0, del: 0, tuAdd: 0, tuUpd: 0, tuDel: 0, nhomNew: 0, nhomRen: 0, cpAdd: 0, cpUpd: 0, cpDel: 0, dvRen: 0, hdAdd: 0, hdUpd: 0, hdDel: 0, ckAdd: 0, ckUpd: 0, ckDel: 0 };
   const norm = v => (v == null || v === 0 || v === '') ? '' : String(v);
   const changed = (ex, rec) => Object.keys(rec).some(k => norm(ex[k]) !== norm(rec[k]));
   // Công trình: theo mã (cho phép đổi tên), không có mã thì theo tên
@@ -925,12 +930,14 @@ function applyImport(mode, dry) {
     else { const n = Object.assign({ id: uid() }, rec); DB.tu.push(n); usedT.add(n.id); st.tuAdd++; }
   });
   if (res.advIds && mode !== 'replace') DB.tu.filter(t => fileCtIds.has(t.ctId) && !usedT.has(t.id)).forEach(t => { trashOne('tu', t.id); st.tuDel++; });
+  applyCostImport(res, mode, st);
   if (dry) { DB = JSON.parse(bak); return st; }
   save(); pendingImport = null; closeSheet();
   const parts = [];
   if (st.add) parts.push(`thêm ${st.add} công việc`); if (st.upd) parts.push(`sửa ${st.upd}`); if (st.del) parts.push(`xoá ${st.del} (vào thùng rác)`);
   if (st.tuAdd) parts.push(`${st.tuAdd} tạm ứng mới`); if (st.tuUpd) parts.push(`sửa ${st.tuUpd} tạm ứng`); if (st.tuDel) parts.push(`xoá ${st.tuDel} tạm ứng`);
-  toast('Đã nhập: ' + (parts.join(', ') || 'không có thay đổi'));
+  const cc = costPreviewLines(res, st).chg.map(x => x.replace(/<[^>]+>/g, ''));
+  toast('Đã nhập: ' + ([...parts, ...cc].join(', ') || 'không có thay đổi'));
   go('home'); render();
   return st;
 }
@@ -953,7 +960,7 @@ const XS_B = { style: 'thin', color: { rgb: '000000' } };
 function xs(o = {}) {
   return {
     font: Object.assign({ name: 'Times New Roman', sz: 12 }, o.font || {}),
-    alignment: Object.assign({ vertical: 'center', wrapText: true }, o.al || {}),
+    alignment: Object.assign({ vertical: 'center', wrapText: true }, o.nb || (o.al && o.al.horizontal === 'center') ? {} : { indent: 1 }, o.al || {}),
     border: o.nb ? undefined : { top: XS_B, bottom: XS_B, left: XS_B, right: XS_B },
     fill: o.fill ? { patternType: 'solid', fgColor: { rgb: o.fill } } : undefined,
   };
@@ -1046,6 +1053,7 @@ function exportReport() {
     r++;
   });
   A.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], [{ f: `SUM(D5:D${r})`, v: all.giao }, ST.totN, ZM], [{ f: `SUM(E5:E${r})`, v: all.ung }, ST.totN, ZM], [{ f: `SUM(F5:F${r})`, v: all.con }, ST.totN, ZM], ['', ST.tot]]);
+  sign(A, r + 2, [1, 3, 5]);
   const wsA = A.done([{ wch: 6 }, { wch: 48 }, { wch: 26 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 26 }], mergeTitle(6));
 
   // ---- Sheet Tổng hợp đội trưởng ----
@@ -1070,6 +1078,7 @@ function exportReport() {
   const sumOf = col => ldRows.length ? `SUM(${ldRows.map(x => col + x).join(',')})` : '0';
   const ls = leaders().map(sumDT), sg = ls.reduce((a, x) => a + x.giao, 0), su = ls.reduce((a, x) => a + x.ung, 0);
   B.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], [{ f: sumOf('D'), v: sg }, ST.totN, ZM], [{ f: sumOf('E'), v: su }, ST.totN, ZM], [{ f: sumOf('F'), v: sg - su }, ST.totN, ZM]]);
+  sign(B, r + 2, [1, 3, 5]);
   const wsB = B.done([{ wch: 6 }, { wch: 24 }, { wch: 48 }, { wch: 16 }, { wch: 16 }, { wch: 16 }], mergeTitle(5));
 
   const wb = X.utils.book_new();
@@ -1078,7 +1087,7 @@ function exportReport() {
   X.utils.book_append_sheet(wb, wsD, 'Chi tiet giao khoan');
   X.utils.book_append_sheet(wb, wsT, 'Tam ung');
   extraSheets(wb, today, mergeTitle);
-  X.writeFile(wb, `Bao_cao_khoan_${todayISO()}.xlsx`);
+  saveStyled(wb, `Bao_cao_khoan_${todayISO()}.xlsx`);
   toast('Đã xuất báo cáo Excel. Sửa sheet Chi tiết, Tạm ứng rồi nhập lại để cập nhật');
 }
 function backup() {
@@ -1131,7 +1140,7 @@ function voiceUI(state, heard, ansHTML) {
       <button class="v-mic ${state === 'listen' ? 'live' : ''}" data-act="v-again" aria-label="Nói">${ic('mic')}</button>
       <div class="v-status">${state === 'listen' ? 'Đang nghe… mời nói' : state === 'nosr' ? 'Máy này chưa hỗ trợ nhận giọng nói' : ansHTML ? 'Bấm micro để hỏi tiếp' : 'Bấm vào micro rồi nói'}</div>
       <div class="v-heard">${heard ? '“' + esc(heard) + '”' : ''}</div>
-      ${!ansHTML ? `<div class="v-ex"><b>Có thể hỏi:</b>“Công trình A còn phải trả bao nhiêu?”<br>“Đội anh Hùng đã tạm ứng bao nhiêu?”<br>“Tổng công ty còn nợ bao nhiêu?”<br>“Tìm bê tông kè”</div>` : ''}
+      ${!ansHTML ? `<div class="v-ex"><b>Có thể hỏi:</b>“Công trình A còn phải trả bao nhiêu?”<br>“Đội anh Hùng đã tạm ứng bao nhiêu?”<br>“Tổng công ty còn nợ bao nhiêu?”<br>“Lương văn phòng còn nợ bao nhiêu?”<br>“Hoá đơn công ty X còn nợ bao nhiêu?”<br>“Công nợ cần trả trong 15 ngày tới?”<br>“Khoản nào quá hạn?”<br>“Tìm bê tông kè”</div>` : ''}
       <form class="v-type" id="vType"><input name="q" placeholder="Hoặc gõ câu hỏi vào đây…" autocomplete="off"><button>Hỏi</button></form>
     </div>`;
   el.hidden = false; document.body.style.overflow = 'hidden';
@@ -1228,16 +1237,19 @@ function sentence(subject, s, focus) {
 }
 function ansCard(q, text, s, link, linkLabel) {
   return `<div class="v-ans"><div class="q">Bạn hỏi: “${esc(q)}”</div><div class="a">${esc(text)}</div>
-    ${s ? `<div class="stats"><div class="stat"><span class="k">Giao khoán</span><span class="v pri">${fmt(s.giao)}</span></div><div class="stat"><span class="k">Đã tạm ứng</span><span class="v ok">${fmt(s.ung)}</span></div><div class="stat"><span class="k">${s.con < 0 ? 'Ứng vượt' : 'Còn phải trả'}</span><span class="v bad">${fmt(Math.abs(s.con))}</span></div></div>` : ''}
+    ${s && s.rows ? `<div class="stats">${s.rows.map(([k, v, c]) => `<div class="stat"><span class="k">${esc(k)}</span><span class="v ${c || ''}">${fmt(v)}</span></div>`).join('')}</div>` : ''}
+    ${s && !s.rows ? `<div class="stats"><div class="stat"><span class="k">Giao khoán</span><span class="v pri">${fmt(s.giao)}</span></div><div class="stat"><span class="k">Đã tạm ứng</span><span class="v ok">${fmt(s.ung)}</span></div><div class="stat"><span class="k">${s.con < 0 ? 'Ứng vượt' : 'Còn phải trả'}</span><span class="v bad">${fmt(Math.abs(s.con))}</span></div></div>` : ''}
     <div class="btns">${link ? `<button class="btn" data-act="v-go" data-to="${esc(link)}">${linkLabel || 'Xem chi tiết'}</button>` : ''}<button class="btn light" data-act="v-speak" data-say="${esc(text)}">${ic('speaker')} Đọc lại</button></div></div>`;
 }
 function stopRec() { const r = rec; rec = null; try { r && r.abort(); } catch (e) { } }
 function answer(q) {
   stopRec();
-  if (!DB.ct.length) { const m = 'Chưa có dữ liệu. Hãy nhập file Excel hoặc thêm công trình trước.'; voiceUI('done', '', ansCard(q, m)); speak(m); return; }
+  if (!DB.ct.length && !DB.cp.length && !DB.hd.length && !DB.ck.length) { const m = 'Chưa có dữ liệu. Hãy nhập file Excel hoặc thêm công trình trước.'; voiceUI('done', '', ansCard(q, m)); speak(m); return; }
   const u = understand(q);
+  const x = voiceExtra(q, u);
   let text, s = null, link = '', label = '';
-  if (u.kind === 'all') { s = sumAll(); text = sentence(`Toàn công ty, ${DB.ct.length} công trình,`, s, u.focus); link = 'home'; label = 'Về trang chủ'; }
+  if (x) { text = x.text; link = x.link || ''; label = x.label || ''; s = x.rows ? { rows: x.rows } : null; }
+  else if (u.kind === 'all') { s = sumAll(); text = sentence(`Toàn công ty, ${DB.ct.length} công trình,`, s, u.focus); link = 'home'; label = 'Về trang chủ'; }
   else if (u.kind === 'ct') { s = sumCT(u.id); text = sentence(ctName(u.id), s, u.focus); link = 'ct/' + u.id; }
   else if (u.kind === 'dt') { s = sumDT(u.id); text = sentence(`Đội ${u.id}, nhận ${s.byCT.length} công trình,`, s, u.focus); link = 'dt/' + encodeURIComponent(u.id); }
   else {
@@ -1259,8 +1271,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const CHANGELOG = [
+  { v: '1.6.0', d: '16/12/2026', notes: ['Nhập Excel cho chi phí chung, hoá đơn, tiền đã chuyển; sửa file báo cáo rồi nhập lại để cập nhật', 'File mẫu có thêm sheet Chi phí chung, Hoá đơn, Chuyển tiền', 'Hỏi giọng nói về chi phí chung, lương, hoá đơn, công nợ theo số ngày, khoản quá hạn', 'File Excel trình bày đẹp hơn: font Times New Roman, kẻ ô, cố định dòng tiêu đề, in A4 ngang vừa trang, đánh số trang, khối ký tên'] },
   { v: '1.5.0', d: '16/12/2026', notes: ['Báo cáo xem ngay trong máy, có ô tìm kiếm nhanh', 'Chi phí chung công ty: chi phí bên A, lương lái xe lái máy, lương văn phòng (lương tháng × số tháng), thêm loại chi phí tuỳ ý', 'Công nợ hoá đơn theo đơn vị: nhập hoá đơn sau thuế, tiền đã chuyển, tự trừ ra còn nợ', 'Thời hạn trả: cần trả trước ngày / có thể trả sau ngày (khoán, chi phí, hoá đơn)', 'Tra cứu công nợ cần trả trong N ngày tới, chi tiết từng người, từng đơn vị', 'Gộp công việc cùng đơn giá, cùng đội trưởng (đổi được tên)', 'Tra tổng khối lượng theo công trình và toàn bộ, kèm đơn giá, thành tiền', 'File Excel thêm các sheet: Chi phí chung, Hoá đơn, Công nợ, Khối lượng'] },
   { v: '1.4.0', d: '16/12/2026', notes: ['Báo cáo Excel trình bày đẹp, có công thức: sửa trong Excel thì số tổng hợp tự tính lại', 'Sửa file báo cáo rồi nhập lại: phần mềm tự cập nhật theo file (thêm, sửa, xoá vào thùng rác)', 'Ký hiệu công trình bằng STT số La Mã (I, II, III…) để nhập nhiều công trình một lúc', 'Bảng xem trước cho biết số dòng sẽ thêm, sửa, xoá'] },
   { v: '1.3.2', d: '16/12/2026', notes: ['Nền chuyển sang tông xanh dương sáng hơn'] },

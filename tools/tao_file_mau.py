@@ -63,6 +63,48 @@ for col, w in zip('ABCDE', (13, 24, 20, 15, 20)): wt.column_dimensions[col].widt
 wt.freeze_panes = 'A2'
 wt.sheet_properties.pageSetUpPr.fitToPage = True; wt.page_setup.fitToWidth = 1; wt.page_setup.fitToHeight = 0
 
+
+# ---------- Chi phí chung ----------
+def table(ws, heads, widths, rows, blanks, money_cols, date_cols=(), center_cols=(1,), formulas=None):
+    for i, h in enumerate(heads, 1): cell(ws, 1, i, h, f_bold, C)
+    r = 2
+    for d in rows + [None] * blanks:
+        grp = d is not None and len(d) == 2 and isinstance(d[0], str)
+        for c in range(1, len(heads) + 1):
+            v = d[c - 1] if d is not None and c - 1 < len(d) else None
+            if formulas and c in formulas and not grp: v = formulas[c](r)
+            al = Rg if c in money_cols else C if (c in center_cols or c in date_cols) else L
+            fmt = '#,##0' if c in money_cols else 'dd/mm/yyyy' if c in date_cols else None
+            cell(ws, r, c, v, f_bold if grp else f_norm, al, fmt=fmt, fill=pink if grp else None)
+        ws.row_dimensions[r].height = 22
+        r += 1
+    for col, w in zip('ABCDEFGHIJK', widths): ws.column_dimensions[col].width = w
+    ws.row_dimensions[1].height = 30
+    ws.freeze_panes = 'A2'
+    ws.sheet_properties.pageSetUpPr.fitToPage = True; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.page_setup.orientation = 'landscape'
+
+wc = wb.create_sheet('Chi phi chung')
+table(wc, ['STT', 'Họ tên / Nội dung', 'Lương tháng', 'Số tháng', 'Phải trả', 'Đã trả', 'Còn lại', 'Kiểu hạn', 'Ngày hạn', 'Ghi chú'],
+      (6, 30, 14, 9, 15, 15, 15, 11, 12, 22),
+      [('I', 'Chi phí bên A'), (1, 'Chi phí giám sát', None, None, 15000000, 0, None, 'Trả sau', date(2027, 3, 1), ''),
+       ('II', 'Lương lái xe, lái máy'), (1, 'Nguyễn Văn Tài', 9000000, 5, None, 20000000, None, 'Trả trước', date(2026, 12, 31), 'Lái máy xúc'),
+       ('III', 'Lương văn phòng'), (1, 'Lê Thị Hoa', 7000000, 2.5, None, 0, None, '', None, '')],
+      15, money_cols=(3, 5, 6, 7), date_cols=(9,), center_cols=(1, 4, 8),
+      formulas={5: lambda r: f'=IF(AND(C{r}<>"",D{r}<>""),ROUND(C{r}*D{r},0),"")', 7: lambda r: f'=IF(E{r}="","",E{r}-N(F{r}))'})
+# Khoản không theo lương: ghi thẳng số tiền vào Phải trả
+wc['E3'] = 15000000; wc['G3'] = '=IF(E3="","",E3-N(F3))'
+
+wd = wb.create_sheet('Hoa don')
+table(wd, ['STT', 'Đơn vị / Số hoá đơn', 'Ngày HĐ', 'Số tiền sau thuế', 'Kiểu hạn', 'Ngày hạn', 'Ghi chú'],
+      (6, 34, 13, 17, 11, 12, 24),
+      [('I', 'Công ty TNHH Vật liệu X'), (1, '0001234', date(2026, 11, 1), 50000000, 'Trả trước', date(2026, 12, 25), 'Đá dăm'),
+       (2, '0001300', date(2026, 12, 1), 30000000, 'Trả trước', date(2027, 2, 1), 'Nhựa đường')],
+      15, money_cols=(4,), date_cols=(3, 6), center_cols=(1, 2, 5))
+
+wk = wb.create_sheet('Chuyen tien HD')
+table(wk, ['STT', 'Ngày', 'Đơn vị', 'Số tiền', 'Ghi chú'], (6, 13, 34, 16, 24),
+      [(1, date(2026, 12, 10), 'Công ty TNHH Vật liệu X', 60000000, 'Chuyển khoản')], 15, money_cols=(4,), date_cols=(2,))
+
 # ---------- Hướng dẫn ----------
 wh = wb.create_sheet('Huong dan')
 lines = ['HƯỚNG DẪN ĐIỀN FILE MẪU', '',
@@ -74,6 +116,14 @@ lines = ['HƯỚNG DẪN ĐIỀN FILE MẪU', '',
  '• Ghi tên đội trưởng thống nhất (cùng 1 cách viết) để phần mềm cộng đúng.', '',
  'Sheet "Tam ung" (không bắt buộc):',
  '• Mỗi lần tạm ứng 1 dòng: Ngày (dd/mm/yyyy), Đội trưởng, Công trình (đúng tên như sheet Giao khoan), Số tiền, Ghi chú.', '',
+ 'Sheet "Chi phi chung" (không bắt buộc):',
+ '• Dòng STT số La Mã (I, II…) là LOẠI CHI PHÍ: Chi phí bên A, Lương lái xe lái máy, Lương văn phòng hoặc tên loại khác tuỳ ý.',
+ '• Lương: điền Lương tháng và Số tháng đã làm, Phải trả tự tính. Khoản khác: điền thẳng số tiền vào cột Phải trả.',
+ '• Đã trả: số tiền đã trả. Kiểu hạn ghi "Trả trước" (cần trả trước ngày) hoặc "Trả sau" (có thể trả sau ngày), kèm Ngày hạn.', '',
+ 'Sheet "Hoa don" (không bắt buộc):',
+ '• Dòng STT số La Mã là TÊN ĐƠN VỊ; các dòng 1, 2… bên dưới là hoá đơn: số hoá đơn, ngày, số tiền sau thuế, kiểu hạn, ngày hạn.', '',
+ 'Sheet "Chuyen tien HD" (không bắt buộc):',
+ '• Mỗi lần chuyển tiền trả hoá đơn một dòng: ngày, đơn vị (đúng tên như sheet Hoa don), số tiền. Phần mềm tự trừ vào hoá đơn cũ nhất trước.', '',
  'Điền xong: mở phần mềm → Nhập từ Excel → Chọn file đã điền → kiểm tra bảng xem trước → Nhập.',
  'Có thể xoá các dòng ví dụ trước khi điền số liệu thật.', '',
  'Muốn sửa số liệu đã có: trong phần mềm bấm Xuất báo cáo Excel, sửa ở sheet "Chi tiet giao khoan" / "Tam ung" rồi nhập lại file đó.',

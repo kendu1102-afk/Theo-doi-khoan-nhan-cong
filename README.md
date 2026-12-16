@@ -73,3 +73,8 @@ HTML/CSS/JS thuần, không cần cài đặt hay build. Đọc/ghi Excel bằng
 - **Gộp công việc**: trong trang công trình, gộp các dòng cùng đội trưởng, cùng đơn giá, cùng đơn vị (dòng cũ vào thùng rác, ghi chú "Gộp từ…").
 - **Tra khối lượng** (`#kl`): cộng dồn khối lượng theo tên công việc + đơn vị + đơn giá, theo công trình hoặc toàn bộ.
 - Excel xuất thêm các sheet: Chi phi chung, Hoa don, Chuyen tien HD, Cong no, Khoi luong (chỉ để xem, không đọc khi nhập lại).
+
+## Bản 1.6.0
+- Nhập Excel cho **Chi phí chung**, **Hoá đơn**, **Chuyển tiền HĐ** (file mẫu và file báo cáo xuất ra đều nhập lại được; dòng STT La Mã là loại chi phí / tên đơn vị; cột Mã ẩn để cập nhật đúng dòng; Kiểu hạn "Trả trước"/"Trả sau" + Ngày hạn).
+- Hỏi giọng nói: lương, chi phí chung, hoá đơn từng đơn vị, công nợ trong N ngày tới, khoản quá hạn.
+- File Excel: font mặc định Times New Roman, kẻ ô, bỏ lưới nền, cố định dòng tiêu đề, in A4 ngang vừa 1 trang bề rộng, lặp tiêu đề mỗi trang, đánh số trang, khối ký tên (Người lập biểu, Kế toán, Giám đốc) ở các bảng tổng hợp.

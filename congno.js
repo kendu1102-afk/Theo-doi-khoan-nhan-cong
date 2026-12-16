@@ -415,55 +415,61 @@ function filterReport(q) {
 function extraSheets(wb, today, mergeTitle) {
   const X = XLSX, add = (ws, n) => X.utils.book_append_sheet(wb, ws, n);
   const note = t => [`Ngày lập ${today}. ${t}`, ST.note];
-  // ---- Chi phí chung ----
+  // ---- Chi phí chung (nhập lại được: sửa, thêm, xoá dòng rồi tải file lên) ----
+  const kieuTxt = x => x.hanKieu === 'truoc' && x.han ? 'Trả trước' : x.hanKieu === 'sau' && x.han ? 'Trả sau' : '';
+  const hanCell = (x, s) => x.han && x.hanKieu ? [xlDate(x.han), s || ST.tdC, 'dd/mm/yyyy'] : ['', s || ST.tdC];
   const C = sheetB();
-  C.row(0, [['BẢNG CHI PHÍ CHUNG TOÀN CÔNG TY', ST.title]]); C.row(1, [note('Lương = Lương tháng × Số tháng đã làm. Còn lại = Phải trả − Đã trả.')]);
-  C.row(3, ['STT', 'Họ tên / Nội dung', 'Lương tháng', 'Số tháng', 'Phải trả', 'Đã trả', 'Còn lại', 'Thời hạn trả', 'Ghi chú'].map(h => [h, ST.head]));
+  C.row(0, [['BẢNG CHI PHÍ CHUNG TOÀN CÔNG TY', ST.title]]);
+  C.row(1, [note('Dòng STT số La Mã (I, II…) là LOẠI CHI PHÍ; dòng 1, 2, 3… là từng người / từng khoản. Lương: điền Lương tháng và Số tháng. Khoản khác: điền Phải trả. Kiểu hạn ghi "Trả trước" hoặc "Trả sau" kèm Ngày hạn. Sửa xong nhập lại file để cập nhật. Không sửa cột Mã (ẩn).')]);
+  C.row(3, ['STT', 'Họ tên / Nội dung', 'Lương tháng', 'Số tháng', 'Phải trả', 'Đã trả', 'Còn lại', 'Kiểu hạn', 'Ngày hạn', 'Ghi chú', 'Mã (không sửa)'].map(h => [h, ST.head]));
   let r = 4, gi = 0;
   allNhom().forEach(g => {
     const items = DB.cp.filter(x => x.nhom === g.id); if (!items.length) return;
     const s = r + 2, e = r + 1 + items.length, S = sumCP(items);
-    C.row(r, [[toRoman(++gi), ST.ctC], [g.ten, ST.ct], ['', ST.ct], ['', ST.ct], [{ f: `SUBTOTAL(9,E${s}:E${e})`, v: S.tong }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,F${s}:F${e})`, v: S.da }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,G${s}:G${e})`, v: S.con }, ST.ctN, ZM], ['', ST.ct], ['', ST.ct]]);
+    C.row(r, [[toRoman(++gi), ST.ctC], [g.ten, ST.ct], ['', ST.ct], ['', ST.ct], [{ f: `SUBTOTAL(9,E${s}:E${e})`, v: S.tong }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,F${s}:F${e})`, v: S.da }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,G${s}:G${e})`, v: S.con }, ST.ctN, ZM], ['', ST.ct], ['', ST.ct], ['', ST.ct], [g.id, ST.hid]]);
     r++;
     items.forEach((x, k) => {
       const er = r + 1;
       C.row(r, [[k + 1, ST.tdC], [x.ten, ST.td], [x.luong ? round(x.luong) : '', ST.tdN, ZM], [x.luong ? +x.thang || 0 : '', ST.tdC, zKL(x.thang)],
-        [x.luong ? { f: `ROUND(C${er}*D${er},0)`, v: cpPhai(x) } : cpPhai(x), ST.tdN, ZM], [round(x.daTra), ST.tdN, ZM], [{ f: `E${er}-F${er}`, v: cpPhai(x) - round(x.daTra) }, ST.tdN, ZM], [hanText(x), ST.td], [x.ghiChu || '', ST.td]]);
+        [x.luong ? { f: `ROUND(C${er}*D${er},0)`, v: cpPhai(x) } : cpPhai(x), ST.tdN, ZM], [round(x.daTra), ST.tdN, ZM], [{ f: `E${er}-F${er}`, v: cpPhai(x) - round(x.daTra) }, ST.tdN, ZM],
+        [kieuTxt(x), ST.tdC], hanCell(x), [x.ghiChu || '', ST.td], [x.id, ST.hid]]);
       r++;
     });
   });
   const cp = sumCP();
-  C.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], ['', ST.tot], [{ f: `SUBTOTAL(9,E5:E${Math.max(r, 5)})`, v: cp.tong }, ST.totN, ZM], [{ f: `SUBTOTAL(9,F5:F${Math.max(r, 5)})`, v: cp.da }, ST.totN, ZM], [{ f: `SUBTOTAL(9,G5:G${Math.max(r, 5)})`, v: cp.con }, ST.totN, ZM], ['', ST.tot], ['', ST.tot]]);
-  add(C.done([{ wch: 6 }, { wch: 32 }, { wch: 14 }, { wch: 9 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 26 }, { wch: 22 }], mergeTitle(8)), 'Chi phi chung');
+  C.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], ['', ST.tot], [{ f: `SUBTOTAL(9,E5:E${Math.max(r, 5)})`, v: cp.tong }, ST.totN, ZM], [{ f: `SUBTOTAL(9,F5:F${Math.max(r, 5)})`, v: cp.da }, ST.totN, ZM], [{ f: `SUBTOTAL(9,G5:G${Math.max(r, 5)})`, v: cp.con }, ST.totN, ZM], ['', ST.tot], ['', ST.tot], ['', ST.tot], ['', ST.tot]]);
+  add(C.done([{ wch: 6 }, { wch: 32 }, { wch: 14 }, { wch: 9 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 11 }, { wch: 12 }, { wch: 24 }, { wch: 14, hidden: true }], mergeTitle(9)), 'Chi phi chung');
 
-  // ---- Hoá đơn ----
+  // ---- Hoá đơn (nhập lại được) ----
   const H = sheetB();
-  H.row(0, [['BẢNG THEO DÕI CÔNG NỢ HOÁ ĐƠN', ST.title]]); H.row(1, [note('Tiền đã chuyển được trừ dần vào hoá đơn cũ nhất trước. Chi tiết các lần chuyển ở sheet "Chuyen tien HD".')]);
-  H.row(3, ['STT', 'Đơn vị / Số hoá đơn', 'Ngày HĐ', 'Số tiền sau thuế', 'Đã chuyển', 'Còn nợ', 'Thời hạn trả', 'Ghi chú'].map(h => [h, ST.head]));
+  H.row(0, [['BẢNG THEO DÕI CÔNG NỢ HOÁ ĐƠN', ST.title]]);
+  H.row(1, [note('Dòng STT số La Mã là TÊN ĐƠN VỊ; dòng 1, 2… là hoá đơn (cột B ghi số hoá đơn). Đã chuyển, Còn nợ tự tính: tiền chuyển trừ dần vào hoá đơn cũ nhất — ghi tiền đã chuyển ở sheet "Chuyen tien HD". Không sửa cột Mã (ẩn).')]);
+  H.row(3, ['STT', 'Đơn vị / Số hoá đơn', 'Ngày HĐ', 'Số tiền sau thuế', 'Đã chuyển', 'Còn nợ', 'Kiểu hạn', 'Ngày hạn', 'Ghi chú', 'Mã (không sửa)'].map(h => [h, ST.head]));
   r = 4; gi = 0;
   hdUnits().forEach(n => {
     const u = hdUnit(n), cnt = u.alloc.length + (u.thua ? 1 : 0);
     const s = r + 2, e = r + 1 + Math.max(cnt, 1);
-    H.row(r, [[toRoman(++gi), ST.ctC], [n, ST.ct], ['', ST.ct], [{ f: `SUBTOTAL(9,D${s}:D${e})`, v: u.tong }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,E${s}:E${e})`, v: u.da }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,F${s}:F${e})`, v: u.con }, ST.ctN, ZM], ['', ST.ct], ['', ST.ct]]);
+    H.row(r, [[toRoman(++gi), ST.ctC], [n, ST.ct], ['', ST.ct], [{ f: `SUBTOTAL(9,D${s}:D${e})`, v: u.tong }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,E${s}:E${e})`, v: u.da }, ST.ctN, ZM], [{ f: `SUBTOTAL(9,F${s}:F${e})`, v: u.con }, ST.ctN, ZM], ['', ST.ct], ['', ST.ct], ['', ST.ct], ['dv:' + n, ST.hid]]);
     r++;
     u.alloc.forEach(({ r: x, tra, con }, k) => {
-      H.row(r, [[k + 1, ST.tdC], [x.soHD ? 'HĐ số ' + x.soHD : 'Hoá đơn', ST.td], [xlDate(x.ngay), ST.tdC, 'dd/mm/yyyy'], [round(x.tien), ST.tdN, ZM], [tra, ST.tdN, ZM], [{ f: `D${r + 1}-E${r + 1}`, v: con }, ST.tdN, ZM], [con > 0 ? hanText(x) : 'Đã trả đủ', ST.td], [x.ghiChu || '', ST.td]]);
+      H.row(r, [[k + 1, ST.tdC], [x.soHD || '', ST.td], [xlDate(x.ngay), ST.tdC, 'dd/mm/yyyy'], [round(x.tien), ST.tdN, ZM], [tra, ST.tdN, ZM], [{ f: `D${r + 1}-E${r + 1}`, v: con }, ST.tdN, ZM], [kieuTxt(x), ST.tdC], hanCell(x), [x.ghiChu || '', ST.td], [x.id, ST.hid]]);
       r++;
     });
-    if (u.thua) { H.row(r, [['', ST.tdC], ['Chuyển thừa', ST.td], ['', ST.td], [0, ST.tdN, ZM], [u.thua, ST.tdN, ZM], [{ f: `D${r + 1}-E${r + 1}`, v: -u.thua }, ST.tdN, ZM], ['', ST.td], ['', ST.td]]); r++; }
-    if (!cnt) { H.row(r, [['', ST.td], ['', ST.td], ['', ST.td], [0, ST.tdN, ZM], [0, ST.tdN, ZM], [0, ST.tdN, ZM], ['', ST.td], ['', ST.td]]); r++; }
+    if (u.thua) { H.row(r, [['', ST.tdC], ['Chuyển thừa', ST.td], ['', ST.td], [0, ST.tdN, ZM], [u.thua, ST.tdN, ZM], [{ f: `D${r + 1}-E${r + 1}`, v: -u.thua }, ST.tdN, ZM], ['', ST.td], ['', ST.td], ['', ST.td], ['thua', ST.hid]]); r++; }
+    if (!cnt) { H.row(r, [['', ST.td], ['', ST.td], ['', ST.td], [0, ST.tdN, ZM], [0, ST.tdN, ZM], [0, ST.tdN, ZM], ['', ST.td], ['', ST.td], ['', ST.td], ['', ST.hid]]); r++; }
   });
   const hd = sumHDAll();
-  H.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], [{ f: `SUBTOTAL(9,D5:D${Math.max(r, 5)})`, v: hd.tong }, ST.totN, ZM], [{ f: `SUBTOTAL(9,E5:E${Math.max(r, 5)})`, v: hd.da }, ST.totN, ZM], [{ f: `SUBTOTAL(9,F5:F${Math.max(r, 5)})`, v: hd.con }, ST.totN, ZM], ['', ST.tot], ['', ST.tot]]);
-  add(H.done([{ wch: 6 }, { wch: 36 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 15 }, { wch: 26 }, { wch: 22 }], mergeTitle(7)), 'Hoa don');
+  H.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], [{ f: `SUBTOTAL(9,D5:D${Math.max(r, 5)})`, v: hd.tong }, ST.totN, ZM], [{ f: `SUBTOTAL(9,E5:E${Math.max(r, 5)})`, v: hd.da }, ST.totN, ZM], [{ f: `SUBTOTAL(9,F5:F${Math.max(r, 5)})`, v: hd.con }, ST.totN, ZM], ['', ST.tot], ['', ST.tot], ['', ST.tot], ['', ST.tot]]);
+  add(H.done([{ wch: 6 }, { wch: 36 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 15 }, { wch: 11 }, { wch: 12 }, { wch: 24 }, { wch: 14, hidden: true }], mergeTitle(8)), 'Hoa don');
 
   const K = sheetB();
-  K.row(0, [['CÁC LẦN CHUYỂN TIỀN TRẢ HOÁ ĐƠN', ST.title]]); K.row(1, [note('')]);
-  K.row(3, ['STT', 'Ngày', 'Đơn vị', 'Số tiền', 'Ghi chú'].map(h => [h, ST.head]));
+  K.row(0, [['CÁC LẦN CHUYỂN TIỀN TRẢ HOÁ ĐƠN', ST.title]]);
+  K.row(1, [note('Mỗi lần chuyển tiền một dòng. Cột Đơn vị ghi đúng tên như sheet "Hoa don". Không sửa cột Mã (ẩn).')]);
+  K.row(3, ['STT', 'Ngày', 'Đơn vị', 'Số tiền', 'Ghi chú', 'Mã (không sửa)'].map(h => [h, ST.head]));
   r = 4;
-  DB.ck.slice().sort((a, b) => (a.ngay || '').localeCompare(b.ngay || '')).forEach((x, k) => { K.row(r, [[k + 1, ST.tdC], [xlDate(x.ngay), ST.tdC, 'dd/mm/yyyy'], [x.donVi, ST.td], [round(x.tien), ST.tdN, ZM], [x.ghiChu || '', ST.td]]); r++; });
-  K.row(r, [['', ST.tot], ['', ST.tot], ['TỔNG CỘNG', ST.tot], [{ f: `SUBTOTAL(9,D5:D${Math.max(r, 5)})`, v: hd.da }, ST.totN, ZM], ['', ST.tot]]);
-  add(K.done([{ wch: 6 }, { wch: 12 }, { wch: 36 }, { wch: 16 }, { wch: 26 }], mergeTitle(4)), 'Chuyen tien HD');
+  DB.ck.slice().sort((a, b) => (a.ngay || '').localeCompare(b.ngay || '')).forEach((x, k) => { K.row(r, [[k + 1, ST.tdC], [xlDate(x.ngay), ST.tdC, 'dd/mm/yyyy'], [x.donVi, ST.td], [round(x.tien), ST.tdN, ZM], [x.ghiChu || '', ST.td], [x.id, ST.hid]]); r++; });
+  K.row(r, [['', ST.tot], ['', ST.tot], ['TỔNG CỘNG', ST.tot], [{ f: `SUBTOTAL(9,D5:D${Math.max(r, 5)})`, v: hd.da }, ST.totN, ZM], ['', ST.tot], ['', ST.tot]]);
+  add(K.done([{ wch: 6 }, { wch: 12 }, { wch: 36 }, { wch: 16 }, { wch: 26 }, { wch: 14, hidden: true }], mergeTitle(4)), 'Chuyen tien HD');
 
   // ---- Công nợ cần trả (khoán, chi phí chung, hoá đơn) kèm thời hạn ----
   const L = debtLines(), groups = [];
@@ -483,6 +489,7 @@ function extraSheets(wb, today, mergeTitle) {
     });
   }));
   D.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], ['', ST.tot], [{ f: `SUBTOTAL(9,E5:E${Math.max(r, 5)})`, v: L.reduce((a, x) => a + x.tien, 0) }, ST.totN, ZM], ['', ST.tot], ['', ST.tot]]);
+  sign(D, r + 2, [1, 3, 5]);
   add(D.done([{ wch: 6 }, { wch: 28 }, { wch: 17 }, { wch: 44 }, { wch: 16 }, { wch: 26 }, { wch: 20 }], mergeTitle(6)), 'Cong no');
 
   // ---- Tổng khối lượng ----
@@ -504,7 +511,253 @@ function extraSheets(wb, today, mergeTitle) {
   DB.ct.forEach(c => block(c.ten, klGroups(DB.hm.filter(h => h.ctId === c.id)), [ST.ctC, ST.ct, ST.ctN]));
   const allRow = block('TỔNG HỢP TẤT CẢ CÔNG TRÌNH', klGroups(DB.hm), [ST.ldC, ST.ld, ST.ldN]);
   Q.row(r, [['', ST.tot], ['TỔNG CỘNG', ST.tot], ['', ST.tot], ['', ST.tot], ['', ST.tot], [{ f: `F${allRow}`, v: sumAll().giao }, ST.totN, ZM], ['', ST.tot]]);
+  sign(Q, r + 2, [1, 3, 5]);
   add(Q.done([{ wch: 6 }, { wch: 40 }, { wch: 8 }, { wch: 13 }, { wch: 13 }, { wch: 16 }, { wch: 28 }], mergeTitle(6)), 'Khoi luong');
+}
+
+// Khối ký tên cuối bảng tổng hợp
+function sign(B, r, cols) {
+  const d = new Date(), sty = o => xs(Object.assign({ nb: 1, al: { horizontal: 'center', wrapText: false } }, o));
+  const row = (rr, arr) => { const a = []; arr.forEach(([c, v, st]) => { a[c] = [v, st]; }); B.row(rr, a); };
+  row(r, [[cols[cols.length - 1], `Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}`, sty({ font: { italic: true } })]]);
+  row(r + 1, cols.map((c, i) => [c, ['NGƯỜI LẬP BIỂU', 'KẾ TOÁN', 'GIÁM ĐỐC'][i] || '', sty({ font: { bold: true } })]));
+  row(r + 2, cols.map(c => [c, '(Ký, ghi rõ họ tên)', sty({ font: { italic: true, sz: 11 } })]));
+}
+// Hoàn thiện file Excel: font mặc định Times New Roman, cố định dòng tiêu đề, bỏ lưới nền,
+// in khổ A4 ngang vừa 1 trang bề rộng, lặp dòng tiêu đề mỗi trang, đánh số trang.
+function saveStyled(wb, fname) {
+  const X = XLSX;
+  wb.SheetNames.forEach(n => { wb.Sheets[n]['!margins'] = { left: 0.45, right: 0.35, top: 0.55, bottom: 0.6, header: 0.3, footer: 0.3 }; });
+  let data = X.write(wb, { bookType: 'xlsx', type: 'array' });
+  try {
+    const z = X.CFB.read(new Uint8Array(data), { type: 'array' });
+    const dec = new TextDecoder(), enc = new TextEncoder();
+    const get = p => { const i = z.FullPaths.findIndex(f => f.endsWith('/' + p)); return i < 0 ? null : dec.decode(new Uint8Array(z.FileIndex[i].content)); };
+    const set = (p, t) => X.CFB.utils.cfb_add(z, '/' + p, enc.encode(t));
+    const st = get('xl/styles.xml');
+    if (st) set('xl/styles.xml', st.split('<sz val="11"/><name val="Calibri"/>').join('<sz val="12"/><name val="Times New Roman"/>'));
+    const names = [];
+    wb.SheetNames.forEach((n, i) => {
+      const p = `xl/worksheets/sheet${i + 1}.xml`; let x = get(p); if (!x) return;
+      const rows = X.utils.decode_range(wb.Sheets[n]['!ref'] || 'A1').e.r + 1;
+      const pane = rows > 5 ? '<pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/>' : '';
+      x = x.replace('<sheetView workbookViewId="0"/>', `<sheetView showGridLines="0" workbookViewId="0">${pane}</sheetView>`);
+      if (!x.includes('<sheetPr')) x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+      x = x.replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;CTrang &amp;P/&amp;N</oddFooter></headerFooter>');
+      set(p, x);
+      names.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${n}'!$4:$4</definedName>`);
+    });
+    const w = get('xl/workbook.xml');
+    if (w && !w.includes('<definedNames')) set('xl/workbook.xml', w.replace('</sheets>', `</sheets><definedNames>${names.join('')}</definedNames>`));
+    data = X.CFB.write(z, { fileType: 'zip', type: 'array', compression: true });
+  } catch (e) { console.warn('Không hoàn thiện được định dạng in', e); }
+  const blob = new Blob([new Uint8Array(data)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ================== NHẬP EXCEL: CHI PHÍ CHUNG, HOÁ ĐƠN, CHUYỂN TIỀN ================== */
+function costKind(h) {
+  const s = nd(h); if (!s) return null;
+  if (/^(stt|tt|so tt)$/.test(s)) return 'stt';
+  if (/^ma\b|^id$/.test(s)) return 'ma';
+  if (/don vi ?\/ ?so/.test(s)) return 'grp';
+  if (/kieu han|loai han/.test(s)) return 'kieu';
+  if (/ngay han|han tra|thoi han/.test(s)) return 'han';
+  if (/con lai|con no|da chuyen/.test(s)) return null;
+  if (/da tra|da chi|da thanh toan/.test(s)) return 'daTra';
+  if (/luong thang|muc luong|^luong$/.test(s)) return 'luong';
+  if (/so thang|thang lam|^thang$/.test(s)) return 'thang';
+  if (/ngay/.test(s)) return 'ngay';
+  if (/so hoa don|so hd|^so$/.test(s)) return 'so';
+  if (/^don vi$|ten don vi|nha cung cap|ben ban/.test(s)) return 'dv';
+  if (/phai tra|so tien|sau thue|thanh tien|gia tri/.test(s)) return 'tien';
+  if (/ghi chu|dien giai/.test(s)) return 'ghiChu';
+  if (/ho ten|noi dung|ten|khoan chi/.test(s)) return 'ten';
+  return null;
+}
+const cellDate = v => (v instanceof Date || (typeof v === 'number' && v > 20000) || /\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}/.test(String(v))) ? toISO(v) : '';
+function readHanCells(kv, hv) {
+  const han = hv === '' || hv == null ? '' : cellDate(hv);
+  let k = nd(kv);
+  if (!k && typeof hv === 'string') k = nd(hv); // file cũ: "Cần trả trước 20/12/2026"
+  const hanKieu = !han ? '' : /truoc/.test(k) ? 'truoc' : /sau/.test(k) ? 'sau' : 'truoc';
+  return { hanKieu, han: hanKieu ? han : '' };
+}
+function parseCostSheet(nsn, rows, out) {
+  const type = /chuyen tien/.test(nsn) ? 'ck' : /hoa don/.test(nsn) ? 'hd' : 'cp';
+  let hr = -1, m = null;
+  for (let r = 0; r < Math.min(rows.length, 15) && hr < 0; r++) {
+    const mm = {}; (rows[r] || []).forEach((c, i) => { const k = costKind(c); if (k && mm[k] == null) mm[k] = i; });
+    const ok = type === 'cp' ? mm.ten != null && (mm.tien != null || mm.luong != null) : type === 'hd' ? (mm.grp != null || mm.dv != null) && mm.tien != null : mm.dv != null && mm.tien != null;
+    if (ok) { hr = r; m = mm; }
+  }
+  if (hr < 0) return;
+  const cell = (row, k) => m[k] == null ? '' : row[m[k]];
+  const str = (row, k) => String(cell(row, k) == null ? '' : cell(row, k)).trim();
+  if (m.ma != null) out[type + 'Ids'] = true;
+  out['has' + type] = true;
+  let grp = null;
+  for (let r = hr + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const stt = str(row, 'stt'), ma = str(row, 'ma');
+    if (type === 'ck') {
+      const dv = str(row, 'dv'), tien = parseNum(cell(row, 'tien'));
+      if (!dv || isTotalText(dv) || !tien) continue;
+      out.ck.push({ id: ma, donVi: dv, tien, ngay: cellDate(cell(row, 'ngay')) || todayISO(), ghiChu: str(row, 'ghiChu') });
+      continue;
+    }
+    if (type === 'cp') {
+      const ten = str(row, 'ten'); if (!ten || isTotalText(ten)) continue;
+      const luong = parseNum(cell(row, 'luong')), thang = parseNum(cell(row, 'thang')), tien = parseNum(cell(row, 'tien')), daTra = parseNum(cell(row, 'daTra'));
+      const isG = stt ? isRoman(stt) : (!luong && !tien && !daTra);
+      if (isG) { grp = { ten: ten.replace(/^[IVX]+[.\s)]+/, '').trim() || ten, ma, luong: false }; out.cpGroups.push(grp); continue; }
+      if (!grp) { grp = { ten: 'Chi phí khác', ma: '', luong: false }; out.cpGroups.push(grp); }
+      if (luong) grp.luong = true;
+      out.cp.push(Object.assign({ id: ma, grp, ten, luong, thang, tien, daTra, ghiChu: str(row, 'ghiChu') }, readHanCells(cell(row, 'kieu'), cell(row, 'han'))));
+      continue;
+    }
+    // hoá đơn
+    const flat = m.grp == null;
+    const b = flat ? str(row, 'so') : str(row, 'grp'), tien = parseNum(cell(row, 'tien'));
+    if (ma === 'thua' || /^chuyen thua/.test(nd(b))) continue;
+    if (!flat && b && isTotalText(b)) continue;
+    if (!flat && (stt ? isRoman(stt) : (b && !tien))) { grp = { ten: b.replace(/^[IVX]+[.\s)]+/, '').trim() || b, ma }; out.hdUnits.push(grp); continue; }
+    if (!tien) continue;
+    const donVi = flat ? str(row, 'dv') : grp && grp.ten; if (!donVi || isTotalText(donVi)) continue;
+    out.hd.push(Object.assign({ id: ma, donVi, soHD: b.replace(/^hđ số\s*/i, ''), ngay: cellDate(cell(row, 'ngay')) || todayISO(), tien, ghiChu: str(row, 'ghiChu') }, readHanCells(cell(row, 'kieu'), cell(row, 'han'))));
+    if (flat && !out.hdUnits.some(u => sameName(u.ten, donVi))) out.hdUnits.push({ ten: donVi, ma: '' });
+  }
+}
+// Áp dụng phần chi phí / hoá đơn của file vào dữ liệu (gọi trong applyImport)
+function applyCostImport(res, mode, st) {
+  const norm = v => (v == null || v === 0 || v === '') ? '' : String(v);
+  const changed = (ex, rec) => Object.keys(rec).some(k => norm(ex[k]) !== norm(rec[k]));
+  if (mode === 'replace') {
+    if (res.hascp) { DB.nhom.slice().forEach(g => trashNhom(g.id)); DB.cp.slice().forEach(r => trashOne('cp', r.id)); }
+    if (res.hashd || res.hasck) ['hd', 'ck'].forEach(k => DB[k].slice().forEach(r => trashOne(k, r.id)));
+  }
+  // ---- Chi phí chung ----
+  const gIds = new Set();
+  res.cpGroups.forEach(g => {
+    let n = g.ma ? nhomById(g.ma) : null;
+    if (n && !NHOM_MAC.includes(n) && n.ten !== g.ten && !allNhom().some(x => x !== n && sameName(x.ten, g.ten))) { n.ten = g.ten; st.nhomRen++; }
+    if (!n) n = allNhom().find(x => sameName(x.ten, g.ten));
+    if (!n) { n = { id: uid(), ten: g.ten, kieu: g.luong ? 'luong' : 'tien' }; DB.nhom.push(n); st.nhomNew++; }
+    g.id = n.id; gIds.add(n.id);
+  });
+  const idsCp = new Set(res.cp.map(x => x.id).filter(Boolean)), usedCp = new Set();
+  res.cp.forEach(x => {
+    const lg = x.luong > 0;
+    const rec = { nhom: x.grp.id, ten: x.ten, luong: lg ? x.luong : 0, thang: lg ? x.thang : 0, tien: lg ? 0 : x.tien, daTra: x.daTra, hanKieu: x.hanKieu, han: x.han, ghiChu: x.ghiChu };
+    let ex = x.id && !usedCp.has(x.id) ? DB.cp.find(r => r.id === x.id) : null;
+    if (!ex) ex = DB.cp.find(r => !usedCp.has(r.id) && !idsCp.has(r.id) && r.nhom === rec.nhom && sameName(r.ten, rec.ten));
+    if (ex) { if (changed(ex, rec)) { Object.assign(ex, rec); st.cpUpd++; } usedCp.add(ex.id); }
+    else { const n = Object.assign({ id: uid() }, rec); DB.cp.push(n); usedCp.add(n.id); st.cpAdd++; }
+  });
+  if (res.cpIds && mode !== 'replace') DB.cp.filter(r => gIds.has(r.nhom) && !usedCp.has(r.id)).forEach(r => { trashOne('cp', r.id); st.cpDel++; });
+  // ---- Hoá đơn: đổi tên đơn vị theo dòng La Mã (mã "dv:tên cũ") ----
+  const ren = [];
+  res.hdUnits.forEach(u => {
+    const old = u.ma && u.ma.startsWith('dv:') ? u.ma.slice(3) : '';
+    if (old && !sameName(old, u.ten)) { ren.push([old, u.ten]); let n = 0; [...DB.hd, ...DB.ck].forEach(r => { if (sameName(r.donVi, old)) { r.donVi = u.ten; n++; } }); if (n) st.dvRen++; }
+  });
+  const unitName = n => { const rn = ren.find(([o]) => sameName(o, n)); n = rn ? rn[1] : n; return hdUnits().find(x => sameName(x, n)) || res.hdUnits.map(x => x.ten).find(x => sameName(x, n)) || n; };
+  const units = new Set([...res.hdUnits.map(u => nd(u.ten)), ...res.ck.map(c => nd(unitName(c.donVi)))]);
+  const sync = (key, list, hasIds, mk, same, stA, stU, stD) => {
+    const ids = new Set(list.map(x => x.id).filter(Boolean)), used = new Set();
+    list.forEach(x => {
+      const rec = mk(x);
+      let ex = x.id && !used.has(x.id) ? DB[key].find(r => r.id === x.id) : null;
+      if (!ex) ex = DB[key].find(r => !used.has(r.id) && !ids.has(r.id) && same(r, rec));
+      if (ex) { if (changed(ex, rec)) { Object.assign(ex, rec); st[stU]++; } used.add(ex.id); }
+      else { const n = Object.assign({ id: uid() }, rec); DB[key].push(n); used.add(n.id); st[stA]++; }
+    });
+    if (hasIds && mode !== 'replace') DB[key].filter(r => units.has(nd(r.donVi)) && !used.has(r.id)).forEach(r => { trashOne(key, r.id); st[stD]++; });
+  };
+  if (res.hashd) sync('hd', res.hd, res.hdIds, x => ({ donVi: unitName(x.donVi), soHD: x.soHD, ngay: x.ngay, tien: x.tien, hanKieu: x.hanKieu, han: x.han, ghiChu: x.ghiChu }),
+    (r, rec) => sameName(r.donVi, rec.donVi) && String(r.soHD || '') === String(rec.soHD || '') && r.ngay === rec.ngay && round(r.tien) === round(rec.tien), 'hdAdd', 'hdUpd', 'hdDel');
+  if (res.hasck) sync('ck', res.ck, res.ckIds, x => ({ donVi: unitName(x.donVi), ngay: x.ngay, tien: x.tien, ghiChu: x.ghiChu }),
+    (r, rec) => sameName(r.donVi, rec.donVi) && r.ngay === rec.ngay && round(r.tien) === round(rec.tien), 'ckAdd', 'ckUpd', 'ckDel');
+}
+function costPreviewLines(res, st) {
+  const L = [];
+  if (res.hascp) L.push(`Chi phí chung: <b>${res.cp.length}</b> khoản trong ${res.cpGroups.length} loại (${fmt(res.cp.reduce((a, x) => a + (x.luong ? round(x.luong * x.thang) : round(x.tien)), 0))})`);
+  if (res.hashd) L.push(`Hoá đơn: <b>${res.hd.length}</b> hoá đơn của ${res.hdUnits.length} đơn vị (${fmt(res.hd.reduce((a, x) => a + round(x.tien), 0))})`);
+  if (res.hasck) L.push(`Chuyển tiền trả hoá đơn: <b>${res.ck.length}</b> lần (${fmt(res.ck.reduce((a, x) => a + round(x.tien), 0))})`);
+  const chg = [];
+  const c = (n, t, red) => { if (n) chg.push(red ? `<span style="color:#FFB4AC">${t.replace('#', `<b>${n}</b>`)}</span>` : t.replace('#', `<b>${n}</b>`)); };
+  c(st.nhomNew, '# loại chi phí mới'); c(st.nhomRen, 'đổi tên # loại chi phí'); c(st.cpAdd, 'thêm # khoản chi phí'); c(st.cpUpd, 'sửa # khoản chi phí'); c(st.cpDel, 'chuyển # khoản chi phí đã xoá trong file vào thùng rác', 1);
+  c(st.dvRen, 'đổi tên # đơn vị'); c(st.hdAdd, 'thêm # hoá đơn'); c(st.hdUpd, 'sửa # hoá đơn'); c(st.hdDel, 'chuyển # hoá đơn đã xoá trong file vào thùng rác', 1);
+  c(st.ckAdd, 'thêm # lần chuyển tiền'); c(st.ckUpd, 'sửa # lần chuyển tiền'); c(st.ckDel, 'chuyển # lần chuyển tiền đã xoá trong file vào thùng rác', 1);
+  return { info: L, chg };
+}
+
+/* ================== HỎI GIỌNG NÓI: CHI PHÍ, HOÁ ĐƠN, CÔNG NỢ ================== */
+const mw = n => moneyWords(n);
+function voiceExtra(q, u) {
+  const t = ' ' + nd(q).replace(/[.,?!]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  const tl = t.replace(/khoi luong/g, ' ');
+  const khoanHit = (u.kind === 'ct' || u.kind === 'dt') && u.s >= 6;
+  const pick = (list, nameOf, min) => { let best = null; list.forEach(x => { const sc = matchScore(t.trim(), nameOf(x)); if (sc >= min && (!best || sc > best.sc)) best = { x, sc }; }); return best; };
+  const sumBy = (L, k) => L.filter(x => x.loai === k).reduce((a, x) => a + x.tien, 0);
+  // 1. Quá hạn
+  if (/qua han|tre han|tre hen/.test(t)) {
+    const L = debtLines().filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).sort((a, b) => b.tien - a.tien);
+    const tot = L.reduce((a, x) => a + x.tien, 0);
+    noDays = 0; noNoHan = false; noLoai = 'all'; noQuery = '';
+    return { text: L.length ? `Có ${L.length} khoản đã quá hạn trả, tổng ${mw(tot)}. ${L.slice(0, 3).map(x => `${x.ai} ${mw(x.tien)}, quá hạn ${-daysTo(x.han)} ngày`).join('; ')}${L.length > 3 ? '; và các khoản khác' : ''}.` : 'Không có khoản nào quá hạn trả.',
+      rows: L.length ? [['Tổng quá hạn', tot, 'bad']] : null, link: 'no', label: 'Xem công nợ' };
+  }
+  // 2. Công nợ theo số ngày tới
+  let days = null;
+  const m = t.match(/(\d+)\s*(ngay|tuan|thang)/);
+  if (m) days = +m[1] * (m[2] === 'tuan' ? 7 : m[2] === 'thang' ? 30 : 1);
+  else if (/ (mot|1) tuan|tuan toi|tuan nay/.test(t)) days = 7;
+  else if (/thang toi|thang nay|mot thang/.test(t)) days = 30;
+  if (!khoanHit && (days != null || /cong no|den han/.test(t) || (u.kind === 'all' && u.focus === 'con' && (DB.cp.length || DB.hd.length))) && !/hoa don|chi phi| luong /.test(tl)) {
+    const all = debtLines();
+    const L = days == null ? all : all.filter(x => x.han && daysTo(x.han) <= days);
+    const tot = L.reduce((a, x) => a + x.tien, 0);
+    noDays = days == null ? 30 : days; noNoHan = days == null; noLoai = 'all'; noQuery = '';
+    const lim = days == null ? '' : fmtDate(new Date(Date.parse(todayISO()) + days * DAY_MS).toISOString().slice(0, 10));
+    const head = days == null ? 'Tổng công nợ phải trả' : `Công nợ có hạn trả trong ${days} ngày tới, đến ngày ${lim},`;
+    return { text: `${head} là ${mw(tot)}: khoán nhân công ${mw(sumBy(L, 'khoan'))}, chi phí chung ${mw(sumBy(L, 'cp'))}, hoá đơn ${mw(sumBy(L, 'hd'))}.${days != null ? ' Chưa tính các khoản chưa đặt hạn.' : ''}`,
+      rows: [['Khoán nhân công', sumBy(L, 'khoan')], ['Chi phí chung', sumBy(L, 'cp')], ['Hoá đơn', sumBy(L, 'hd')], ['Tổng cộng', tot, 'bad']], link: 'no', label: 'Xem chi tiết' };
+  }
+  const unitAns = n => {
+    const x = hdUnit(n), nx = x.alloc.filter(a => a.con > 0 && a.r.han).sort((a, b) => a.r.han.localeCompare(b.r.han))[0];
+    return { text: `${n}: ${x.hds.length} hoá đơn, tổng ${mw(x.tong)}, đã chuyển ${mw(x.da)}, ${x.con < 0 ? 'chuyển thừa ' + mw(-x.con) : 'còn nợ ' + mw(x.con)}.${nx ? ` Hoá đơn gần hạn nhất: ${hanText(nx.r).toLowerCase()}.` : ''}`,
+      rows: [['Tổng hoá đơn', x.tong, 'pri'], ['Đã chuyển', x.da, 'ok'], ['Còn nợ', x.con, 'bad']], link: 'hd/' + n, label: 'Xem đơn vị' };
+  };
+  const cpAns = r => ({ text: `${r.ten}, ${nhomName(r.nhom).toLowerCase()}: ${r.luong ? `lương ${mw(r.luong)} một tháng, đã làm ${fmtKL(r.thang)} tháng, ` : ''}phải trả ${mw(cpPhai(r))}, đã trả ${mw(r.daTra)}, còn nợ ${mw(cpPhai(r) - round(r.daTra))}.${r.han ? ' ' + hanText(r) + '.' : ''}`,
+    rows: [['Phải trả', cpPhai(r), 'pri'], ['Đã trả', round(r.daTra), 'ok'], ['Còn nợ', cpPhai(r) - round(r.daTra), 'bad']], link: 'cp', label: 'Xem chi phí chung' });
+  // 3. Hoá đơn
+  if (/hoa don/.test(t)) {
+    const b = pick(hdUnits(), n => n, 4);
+    if (b) return unitAns(b.x);
+    const s = sumHDAll();
+    return { text: `Hoá đơn của ${hdUnits().length} đơn vị tổng ${mw(s.tong)}, đã chuyển ${mw(s.da)}, còn nợ ${mw(s.con)}.`, rows: [['Tổng hoá đơn', s.tong, 'pri'], ['Đã chuyển', s.da, 'ok'], ['Còn nợ', s.con, 'bad']], link: 'hd', label: 'Xem hoá đơn' };
+  }
+  // 4. Chi phí chung / lương
+  if (/chi phi| luong /.test(tl) && !khoanHit) {
+    const it = pick(DB.cp, r => r.ten, 6);
+    if (it) return cpAns(it.x);
+    const g = pick(allNhom(), x => x.ten, 6);
+    if (g) {
+      const items = DB.cp.filter(r => r.nhom === g.x.id), s = sumCP(items);
+      return { text: `${g.x.ten}: ${items.length} ${g.x.kieu === 'luong' ? 'người' : 'khoản'}, phải trả ${mw(s.tong)}, đã trả ${mw(s.da)}, còn nợ ${mw(s.con)}.`, rows: [['Phải trả', s.tong, 'pri'], ['Đã trả', s.da, 'ok'], ['Còn nợ', s.con, 'bad']], link: 'cp', label: 'Xem chi phí chung' };
+    }
+    const s = sumCP();
+    return { text: `Chi phí chung toàn công ty phải trả ${mw(s.tong)}, đã trả ${mw(s.da)}, còn nợ ${mw(s.con)}.`, rows: [['Phải trả', s.tong, 'pri'], ['Đã trả', s.da, 'ok'], ['Còn nợ', s.con, 'bad']], link: 'cp', label: 'Xem chi phí chung' };
+  }
+  // 5. Gọi đúng tên người hưởng lương / đơn vị bán hàng
+  if (!khoanHit) {
+    const it = pick(DB.cp, r => r.ten, 7), un = pick(hdUnits(), n => n, 7);
+    const best = it && (!un || it.sc >= un.sc) ? ['cp', it] : un ? ['hd', un] : null;
+    if (best && (u.kind === 'search' || u.kind === 'all' || best[1].sc > (u.s || 0))) return best[0] === 'cp' ? cpAns(best[1].x) : unitAns(best[1].x);
+  }
+  return null;
 }
 
 /* ================== SỰ KIỆN ================== */
