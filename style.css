@@ -438,3 +438,9 @@ body::before{background:
 
 .job .gop-in{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:3px 10px;border-radius:999px;background:var(--pri-l);color:var(--pri);font-size:.78rem;font-weight:700}
 .job .gop-in svg.i{width:14px;height:14px}
+
+.job{position:relative}
+.job>.s,.job>.gop-in{margin-right:76px}
+.job .edit-in{position:absolute;right:12px;bottom:12px;display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;border:1.5px solid var(--pri);color:var(--pri);background:#fff;font-size:.82rem;font-weight:700}
+.job .edit-in svg.i{width:14px;height:14px}
+.job.selj .edit-in{display:none}

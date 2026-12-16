@@ -1049,6 +1049,7 @@ document.addEventListener('click', e => {
 
 /* Bấm vào dòng đã gộp → mở chi tiết (sửa được) thay cho form sửa thường */
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-full]')) return;
   const b = e.target.closest('.job[data-act="edit-hm"]'); if (!b) return;
   const h = DB.hm.find(x => x.id === b.dataset.id);
   if (h && h.gop && h.gop.length) { e.stopPropagation(); e.preventDefault(); gopView(h.id); }
