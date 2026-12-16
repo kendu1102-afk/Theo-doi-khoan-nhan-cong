@@ -549,3 +549,5 @@ body::before{background:
 .cfm-l div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e3ecf7;font-size:1rem}.cfm-l div:last-child{border:0}
 .cfm-l span{color:#5a6b80}.cfm-l b{text-align:right;word-break:break-word}
 .cfm-b{display:flex;gap:10px;margin-top:14px}.cfm-b .btn{flex:1;min-height:54px;font-size:1.1rem}
+
+.qp-list .item .t{color:#1a2433!important}.qp-list .item .s{color:#5a6b80!important}

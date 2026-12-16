@@ -1453,6 +1453,7 @@ document.addEventListener('click', e => {
     openSheet(t, L.length ? `<div class="qp-list">${L.map(x => `<button type="button" class="item" data-act="qp-go" data-h="${esc(x.h)}"><div class="bd"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.s)}</div></div><span class="chev">›</span></button>`).join('')}</div>` : '<div class="note">Chưa có mục nào.</div>', null);
     return;
   }
+  if (e.target.closest('[data-act="go-more"]')) { location.hash = '#more'; return; }
   const g = e.target.closest('[data-act="qp-go"]');
   if (g) { closeSheet(); location.hash = g.dataset.h; }
   const tg = e.target.closest('[data-act="tog-cfm"]');

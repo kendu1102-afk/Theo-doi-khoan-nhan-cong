@@ -226,6 +226,7 @@ const IC = {
   cloudOff: '<path d="M7 18h10.5a4.5 4.5 0 00.5-8.97A6 6 0 006.2 10.1 4 4 0 007 18z"/><path d="M12 10v3M12 15.5h.01"/>',
   sync: '<path d="M20 11a8 8 0 00-14.3-4.9L4 8M4 13a8 8 0 0014.3 4.9L20 16"/><path d="M4 4v4h4M20 20v-4h-4"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>',
   wallet: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2M6 6l10-3 1 3"/>',
   bill: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
@@ -252,20 +253,24 @@ function go(h) { location.hash = h; }
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
 function topbar(title, sub, back) {
+  const p = route().p, tabP = ['ct', 'dt', 'tu'].includes(p);
   const cloud = `<button class="tb-btn" id="syncChip" data-act="sync-btn" aria-label="Đồng bộ Google Drive">${window.syncChipHTML ? syncChipHTML() : ic('cloud')}</button>`;
+  const arrow = `<button class="tb-btn qp" data-act="quick-pick" aria-label="Chuyển nhanh sang mục khác"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  const right = tabP ? arrow : cloud;
+  const mic = `<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
   $('#topbar').innerHTML = back
-    ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
-    : `${['ct', 'dt', 'tu'].includes(route().p) ? `<button class="tb-btn qp" data-act="quick-pick" aria-label="Chuyển nhanh sang mục khác"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>` : '<div class="logo">CP</div>'}<h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}${route().p === 'home' ? '' : `<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`}`;
+    ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${right}${mic}`
+    : `<button class="tb-btn" data-act="go-more" aria-label="Cài đặt và mục khác">${ic('gear')}</button><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${right}${p === 'home' ? '' : mic}`;
 }
 function tabbar(p) {
-  const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
+  const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['no', 'bell', 'Tra công nợ']];
   $('#tabbar').innerHTML = tabs.map(([k, i, l]) => `<a href="#${k}" class="${p === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
 }
 
 function render() {
   if (window.migrateHan) migrateHan();
   const { p, arg } = route();
-  tabbar(p === 'trash' ? 'more' : ['bc', 'cp', 'hd', 'no', 'kl'].includes(p) ? 'home' : p);
+  tabbar(['trash', 'more'].includes(p) ? '' : ['bc', 'cp', 'hd', 'kl'].includes(p) ? 'home' : p);
   const fn = { home: vHome, ct: arg ? () => vCT(arg) : vCTList, dt: arg ? () => vDT(arg) : vDTList, tu: vTU, more: vMore, trash: vTrash,
     bc: vBC, cp: vCP, hd: arg ? () => vHDUnit(arg) : vHD, no: vNo, kl: vKL }[p] || vHome;
   fn();
@@ -436,7 +441,7 @@ function vDT(name) {
   topbar(real, `Nhận ${s.byCT.length} công trình`, true);
   const phone = DB.phone[nd(real)];
   app.innerHTML = `${moneyBox(s, 'Tổng hợp đội trưởng')}${window.chartsDT ? chartsDT(s) : ''}
-    <div class="btns"><button class="btn ok" data-act="add-tu" data-doi="${esc(real)}">${ic('cash')} Tạm ứng</button>
+    <div class="btns"><button class="btn ok" data-act="add-tu" data-doi="${esc(real)}">${ic('cash')} Tạm ứng</button><button class="btn" data-act="add-hm" data-doi="${esc(real)}">${ic('plus')} Thêm công việc</button>
     ${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')} Gọi</a>` : `<button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('phone')} Thêm SĐT</button>`}</div>
     <div class="sec-title">Theo từng công trình</div>
     ${s.byCT.map(r => `<a class="item" href="#ct/${encodeURIComponent(r.id)}">${avatar(r.ten)}<div class="bd"><div class="t">${esc(r.ten)}</div><div class="s">${r.soViec} công việc</div>${mini3(r)}</div></a>`).join('')}
@@ -603,7 +608,7 @@ function formCT(id) {
 /* --------- Form: công việc giao khoán --------- */
 const UNITS = ['m2', 'm3', 'm', 'md', 'tấn', 'cái', 'công', 'rọ', 'm3 rọ', 'km', 'tim'];
 let lastHmCt = '';
-function formHM(ctId, id) {
+function formHM(ctId, id, preDoi) {
   const h = id ? DB.hm.find(x => x.id === id) : null;
   if (h) ctId = h.ctId;
   const jobNames = [...new Set(DB.hm.map(x => x.ten))];
@@ -616,7 +621,7 @@ function formHM(ctId, id) {
     fld('dg', 'Đơn giá khoán (đồng)', h && h.dg ? fmtN(h.dg) : '', { money: true, ph: '0' }) +
     `<div class="calc"><span>Thành tiền</span><b id="calcOut">${fmt(h ? ttHM(h) : 0)}</b></div>` +
     fld('tt', 'Hoặc nhập thẳng thành tiền <small>(khi không có KL, đơn giá)</small>', h && !h.dg && h.tt ? fmtN(h.tt) : '', { money: true, ph: '0' }) +
-    fld('doi', 'Đội trưởng nhận khoán', h ? h.doi : '', { list: 'dlDoi', ph: 'Gõ tên hoặc chọn bên dưới' }) + dlist('dlDoi', leaders()) + picks('doi', leaders()) +
+    fld('doi', 'Đội trưởng nhận khoán', h ? h.doi : (preDoi || ''), { list: 'dlDoi', ph: 'Gõ tên hoặc chọn bên dưới' }) + dlist('dlDoi', leaders()) + picks('doi', leaders()) +
     fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', h ? h.ghiChu || '' : '', { ph: 'Lý trình, vị trí…' }) +
     hanFields(h && h.hanKieu, h && h.han, 'Thời hạn trả tiền khoán cho công việc này'),
     d => {
@@ -711,7 +716,9 @@ document.addEventListener('click', e => {
     }
     case 'add-hm':
       if (!DB.ct.length) { toast('Hãy thêm công trình trước'); formCT(); break; }
-      formHM(b.dataset.ct || (ctById(lastHmCt) ? lastHmCt : (DB.ct.length === 1 ? DB.ct[0].id : ''))); break;
+      { let c0 = b.dataset.ct; const dd = b.dataset.doi;
+        if (!c0 && dd) { const ids = sumDT(dd).byCT.map(r => r.id); c0 = ids.length === 1 ? ids[0] : (ids.includes(lastHmCt) ? lastHmCt : ''); }
+        formHM(c0 || (ctById(lastHmCt) ? lastHmCt : (DB.ct.length === 1 ? DB.ct[0].id : '')), null, dd); break; }
     case 'edit-hm': formHM(null, id); break;
     case 'del-hm': if (confirm(`Chuyển công việc này vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashOne('hm', id); save(); closeSheet(); render(); toast('Đã chuyển vào thùng rác', id); } break;
     case 'add-tu':
@@ -1290,8 +1297,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const CHANGELOG = [
+  { v: '2.2.0', d: '16/12/2026', notes: ['Góc trái là nút răng cưa (Cài đặt, Thêm); thanh dưới thay “Thêm” bằng “Tra công nợ”', 'Tab Công trình/Đội trưởng/Tạm ứng bỏ biểu tượng đồng bộ, thay bằng mũi tên chọn nhanh (nay hiện đủ tên)', 'Trang đội trưởng có nút “Thêm công việc” cho đúng đội đó'] },
   { v: '2.1.0', d: '16/12/2026', notes: ['Công trình / Đội trưởng / Tạm ứng: thay biểu tượng góc trái bằng mũi tên ▾ chọn nhanh sang mục khác', 'Mỗi lần lưu có hộp thoại nhắc việc sắp làm với 2 nút Chấp nhận / Từ chối (tắt được ở Thêm → Cài đặt)'] },
   { v: '2.0.3', d: '16/12/2026', notes: ['Biểu đồ tròn tách đôi: bỏ cụm “đã ứng / còn phải trả” thừa ở tiêu đề'] },
   { v: '2.0.2', d: '16/12/2026', notes: ['Biểu đồ tròn/treemap: “Đã trả” và “Còn phải trả” thành hai biểu đồ riêng, không trộn chung một vòng tròn'] },
