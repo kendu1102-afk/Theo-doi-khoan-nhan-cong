@@ -45,11 +45,11 @@ svg.i{width:1.3em;height:1.3em;stroke:currentColor;fill:none;stroke-width:2;stro
 .search.small .s-clear{top:9px}
 
 /* Voice CTA */
-.voice-cta{width:100%;border:0;border-radius:var(--r);padding:16px;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#F28C28,#E0661B);color:#fff;text-align:left;box-shadow:0 6px 16px rgba(226,105,30,.35);margin-bottom:14px}
-.voice-cta .mic{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;flex:none}
-.voice-cta .mic svg.i{width:32px;height:32px}
-.voice-cta b{display:block;font-size:1.12rem}
-.voice-cta span{font-size:.82rem;opacity:.95}
+.voice-cta{width:100%;border:0;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#F28C28,#E0661B);color:#fff;text-align:left;box-shadow:0 3px 10px rgba(226,105,30,.3);margin-bottom:12px}
+.voice-cta .mic{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;flex:none}
+.voice-cta .mic svg.i{width:20px;height:20px}
+.voice-cta b{font-size:.98rem;white-space:nowrap}
+.voice-cta span{font-size:.78rem;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .voice-cta:active{transform:scale(.99)}
 
 /* Cards */
@@ -380,3 +380,43 @@ body::before{background:
 .linkbtn{border:0;background:none;color:var(--gold-l,#FFE2A6);font-weight:800;text-decoration:underline;padding:0;font-size:inherit}
 .mv-list{max-height:45vh;overflow:auto}
 .mv-list .chk{border-bottom:1px solid rgba(255,255,255,.15);padding:10px 0}
+/* ---- Chọn nhiều công việc ---- */
+.jtools{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.jtools .jq{flex:1;margin:0}
+.jtools .selbtn{flex:none;min-height:52px;padding:0 16px;white-space:nowrap}
+.jtools .selbtn:only-child{margin-left:auto}
+.selhead{display:flex;gap:10px;margin-bottom:10px}
+.selhead button{flex:1;border:0;border-radius:12px;min-height:46px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
+.jw[hidden]{display:none}
+.job.selj{position:relative;padding-left:58px}
+.job.selj::before{content:"";position:absolute;left:16px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;border:2.5px solid #9AA8B8;background:#fff}
+.job.selj.on{outline:3px solid #FFE2A6;background:#FFFBEF}
+.job.selj.on::before{background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-11'/%3E%3C/svg%3E") center/20px no-repeat;border-color:var(--ok)}
+.selbar{position:fixed;left:10px;right:10px;bottom:calc(80px + var(--safe-b));z-index:30;background:#16477F;border:1px solid rgba(255,226,166,.5);border-radius:18px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);color:#fff;max-width:720px;margin:0 auto}
+.selbar .sb-t{font-size:.95rem;margin-bottom:8px}
+.selbar .sb-b{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
+.selbar .btn{min-height:48px;font-size:.95rem;padding:0 8px}
+.selbar .btn[disabled]{opacity:.45}
+.jtools{scroll-margin-top:96px}
+
+/* tổng hợp trang chính */
+.sumhero .srow{width:100%;display:flex;align-items:center;gap:8px;border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:14px;padding:10px 10px 10px 12px;margin-top:8px;text-align:left;font:inherit;cursor:pointer}
+.sumhero .srow:active{background:rgba(255,255,255,.24)}
+.sumhero .sl{flex:1;min-width:0;font-size:.9rem;font-weight:700}
+.sumhero .sl small{display:block;font-weight:400;font-size:.72rem;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sumhero .sv{font-weight:800;font-size:1.05rem;white-space:nowrap;text-align:right}
+.sumhero .srow.big1 .sv{font-size:1.3rem}
+.sumhero .srow.red .sv{color:#FFE08A}
+.sumhero .srow svg.i{width:18px;height:18px;opacity:.8;flex:none}
+.sumhero .bar{margin-top:12px}
+.sumhero .soon{display:block;margin-top:10px;background:rgba(255,255,255,.95);color:#9A4A06;border-radius:12px;padding:8px 10px;font-size:.85rem;text-decoration:none}
+.sumhero .soon svg.i{width:16px;height:16px;vertical-align:-3px}
+.sgrp{background:var(--card);color:var(--ink);border-radius:14px;padding:6px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.sgh,.sgi{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:8px 6px;cursor:pointer;border-radius:10px;min-height:0;height:auto;box-shadow:none;color:var(--ink)}
+.sgh{background:var(--pri-l);font-size:1rem;font-weight:700}
+.sgh b{color:var(--pri)}
+.sgh small{display:block;font-size:.74rem;color:var(--ink-3);font-weight:400}
+.sgh b,.sgi b{white-space:nowrap}
+.sgi{border-bottom:1px solid rgba(0,0,0,.06);font-size:.92rem}
+.sgi span{min-width:0;word-break:break-word}
+.sgs{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:var(--ink-3);padding:3px 6px 3px 18px}

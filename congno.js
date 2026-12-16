@@ -344,6 +344,9 @@ function doGop(ctId, i) {
   const ten = box.querySelector('input:not([type=checkbox])').value.trim();
   if (ids.length < 2) { toast('Chọn ít nhất 2 dòng để gộp'); return; }
   if (!ten) { toast('Hãy nhập tên công việc'); return; }
+  gopIds(ids, ten);
+}
+function gopIds(ids, ten) {
   const list = ids.map(id => DB.hm.find(h => h.id === id)).filter(Boolean);
   const first = list[0];
   const parts = list.flatMap(h => h.gop && h.gop.length ? h.gop : [gopPart(h)]);
@@ -373,6 +376,58 @@ function gopTach(id) {
   const rows = h.gop.map((g, k) => Object.assign({}, g, { id: k === 0 ? h.id : (DB.hm.some(x => x.id === g.id) ? uid() : g.id), ctId: h.ctId }));
   DB.hm.splice(i, 1, ...rows);
   save(); closeSheet(); render(); toast(`Đã tách thành ${rows.length} dòng`);
+}
+
+/* ================== CHỌN NHIỀU CÔNG VIỆC (chuyển công trình, gộp, xoá) ================== */
+let selCt = null, jobQ = '', jobQCt = null;
+const sel = new Set();
+const gopKey = h => nd(h.doi) + '|' + round(h.dg) + '|' + nd(h.dv);
+const jobS = h => ' ' + nd([h.ten, h.doi, h.dv, h.ghiChu, (h.gop || []).map(g => g.ten + ' ' + g.ghiChu).join(' ')].join(' ')).replace(/[^a-z0-9+]+/g, ' ');
+function jobListHTML(id, jobs) {
+  if (selCt && selCt !== id) { selCt = null; sel.clear(); }
+  if (jobQCt !== id) { jobQ = ''; jobQCt = id; }
+  const on = selCt === id, k = nd(jobQ).trim();
+  const item = h => on ? jobItem(h).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`).replace(/<button class="gop-link"[\s\S]*$/, '') : jobItem(h);
+  return `<div class="jtools">${jobs.length > 5 ? `<div class="search small jq"><span class="s-ico">${ic('search')}</span><input id="qjob" type="search" value="${esc(jobQ)}" placeholder="Lọc công việc, lý trình, đội…" autocomplete="off"></div>` : ''}
+      <button class="btn ${on ? 'ok' : 'ghost'} selbtn" data-act="sel-mode" data-ct="${id}">${on ? 'Xong' : ic('check') + ' Chọn nhiều'}</button></div>
+    ${on ? `<div class="selhead"><button data-act="sel-all">${ic('check')} Chọn tất cả đang hiện</button><button data-act="sel-none">Bỏ chọn hết</button></div>` : ''}
+    <div id="jlist">${jobs.map(h => `<div class="jw" data-s="${esc(jobS(h))}"${k && !jobS(h).includes(' ' + k.replace(/[^a-z0-9+]+/g, ' ')) && !jobS(h).includes(k) ? ' hidden' : ''}>${item(h)}</div>`).join('')}</div>
+    <div class="muted center" id="jcount" style="margin:-4px 0 8px">${k ? '' : ''}</div>
+    ${on ? `<div style="height:96px"></div><div class="selbar" id="selbar">${selBarHTML()}</div>` : ''}`;
+}
+function selBarHTML() {
+  const list = DB.hm.filter(h => sel.has(h.id));
+  const tot = list.reduce((a, h) => a + ttHM(h), 0);
+  const canGop = list.length > 1 && list.every(h => h.kl && h.dg) && new Set(list.map(gopKey)).size === 1;
+  return `<div class="sb-t">Đã chọn <b>${list.length}</b> công việc${list.length ? ` · ${fmt(tot)}` : ''}</div>
+    <div class="sb-b"><button class="btn ok" data-act="sel-move" ${list.length ? '' : 'disabled'}>${ic('up')} Chuyển CT</button>
+    <button class="btn" data-act="sel-gop" ${canGop ? '' : 'disabled'} title="Gộp được khi cùng đội, cùng đơn giá, cùng đơn vị">${ic('merge')} Gộp</button>
+    <button class="btn danger-ghost" data-act="sel-del" ${list.length ? '' : 'disabled'}>${ic('trash')} Xoá</button></div>`;
+}
+const updSel = () => {
+  document.querySelectorAll('#jlist .selj').forEach(b => b.classList.toggle('on', sel.has(b.dataset.id)));
+  const bar = $('#selbar'); if (bar) bar.innerHTML = selBarHTML();
+};
+function filterJobs(q) {
+  jobQ = q; const k = nd(q).trim(), k2 = ' ' + k.replace(/[^a-z0-9+]+/g, ' ');
+  let n = 0, all = 0;
+  document.querySelectorAll('#jlist .jw').forEach(w => { const show = !k || w.dataset.s.includes(k2) || w.dataset.s.includes(k); w.hidden = !show; all++; if (show) n++; });
+  const c = $('#jcount'); if (c) c.textContent = k ? `Đang hiện ${n}/${all} công việc` : '';
+}
+function selMove() {
+  const ids = [...sel]; const others = DB.ct.filter(c => c.id !== selCt);
+  if (!others.length) { toast('Chưa có công trình khác. Hãy thêm công trình trước.'); return; }
+  const list = DB.hm.filter(h => sel.has(h.id));
+  openSheet(`Chuyển ${ids.length} công việc`, `<div class="note b">Chuyển <b>${ids.length}</b> công việc (${fmt(list.reduce((a, h) => a + ttHM(h), 0))}) từ <b>${esc(ctName(selCt))}</b> sang:</div>
+    <div class="fld"><label for="mvTo">Công trình đúng</label><select id="mvTo"><option value="">— Chọn công trình —</option>${others.map(c => `<option value="${c.id}">${esc(c.ten)}</option>`).join('')}</select></div>
+    <div class="muted" style="max-height:30vh;overflow:auto;margin-bottom:12px;font-size:.9rem">${list.map(h => `• ${esc(h.ten)} — ${h.kl ? fmtKL(h.kl) + ' ' + esc(h.dv || '') : fmt(ttHM(h))}`).join('<br>')}</div>
+    <button type="button" class="btn ok block" data-act="sel-move-ok">Chuyển</button>`, null, { noFocus: true });
+}
+function selGop() {
+  const list = DB.hm.filter(h => sel.has(h.id));
+  openSheet(`Gộp ${list.length} công việc`, `<div class="note b">${list.map(h => `${esc(h.ten)} — <b>${fmtKL(h.kl)} ${esc(h.dv || '')}</b>`).join('<br>')}<br>Đội ${esc(list[0].doi || '')} · ${fmtN(list[0].dg)} đ/${esc(list[0].dv || '')}</div>
+    <div class="fld"><label for="selGopTen">Tên công việc sau khi gộp</label><input id="selGopTen" value="${esc([...new Set(list.map(h => h.ten.trim()))].join(', '))}"></div>
+    <button type="button" class="btn ok block" data-act="sel-gop-ok">${ic('merge')} Gộp</button>`, null);
 }
 
 /* ================== CHUYỂN CÔNG VIỆC SANG CÔNG TRÌNH KHÁC ================== */
@@ -831,6 +886,34 @@ document.addEventListener('click', e => {
     case 'gop-tach': gopTach(id); break;
     case 'move': formMove(b.dataset.ct, id); break;
     case 'do-move': doMove(b.dataset.ct); break;
+    case 'sel-mode': {
+      const ct = b.dataset.ct;
+      if (selCt === ct) { selCt = null; sel.clear(); } else { selCt = ct; sel.clear(); }
+      render();
+      if (selCt) { const t = $('.jtools'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      break;
+    }
+    case 'sel-tog': if (sel.has(id)) sel.delete(id); else sel.add(id); updSel(); break;
+    case 'sel-all': document.querySelectorAll('#jlist .jw:not([hidden]) .selj').forEach(x => sel.add(x.dataset.id)); updSel(); break;
+    case 'sel-none': sel.clear(); updSel(); break;
+    case 'sel-move': if (sel.size) selMove(); break;
+    case 'sel-move-ok': {
+      const to = $('#mvTo').value; if (!to) { toast('Hãy chọn công trình chuyển sang'); break; }
+      const n = sel.size; DB.hm.forEach(h => { if (sel.has(h.id)) h.ctId = to; });
+      sel.clear(); selCt = null; save(); closeSheet(); render();
+      toast(`Đã chuyển ${n} công việc sang “${ctName(to)}”`); break;
+    }
+    case 'sel-gop': selGop(); break;
+    case 'sel-gop-ok': {
+      const ten = $('#selGopTen').value.trim(); if (!ten) { toast('Hãy nhập tên công việc'); break; }
+      const ids = DB.hm.filter(h => sel.has(h.id)).map(h => h.id);
+      sel.clear(); selCt = null; gopIds(ids, ten); break;
+    }
+    case 'sel-del': {
+      const n = sel.size; if (!n || !confirm(`Chuyển ${n} công việc đã chọn vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) break;
+      [...sel].forEach(x => trashOne('hm', x)); sel.clear(); selCt = null; save(); render();
+      toast(`Đã chuyển ${n} công việc vào thùng rác`); break;
+    }
     case 'kl-ct': klCt = b.dataset.ct; klQuery = ''; break;
     case 'clear': {
       const f = b.dataset.for;
@@ -842,6 +925,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'qbc') filterReport(t.value);
+  if (t.id === 'qjob') filterJobs(t.value);
   if (t.id === 'qno') { noQuery = t.value; liveList('nores', noResults); }
   if (t.id === 'qkl') { klQuery = t.value; liveList('klres', klResults); }
   if (t.id === 'qcp') { cpQuery = t.value; liveList('cplist', cpListHTML); }
@@ -853,4 +937,52 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'noNoHan') { noNoHan = t.checked; liveList('nores', noResults); }
   if (t.id === 'klCt') { klCt = t.value; liveList('klres', klResults); }
+});
+
+/* ================== TỔNG HỢP TRANG CHÍNH ================== */
+function sumGroups() {
+  const kh = DB.ct.map(c => { const s = sumCT(c.id); return { ten: c.ten, h: '#ct/' + c.id, tong: s.giao, da: s.ung, con: s.con }; });
+  const cp = allNhom().map(g => {
+    const L = DB.cp.filter(r => r.nhom === g.id), s = sumCP(L);
+    return { ten: g.ten, h: '#cp', ...s, sub: L.map(r => ({ ten: r.ten, tong: cpPhai(r), da: round(r.daTra), con: cpPhai(r) - round(r.daTra) })) };
+  }).filter(x => x.sub.length);
+  const hd = hdUnits().map(n => { const u = hdUnit(n); return { ten: n, h: '#hd/' + encodeURIComponent(n), tong: u.tong, da: u.da, con: u.con }; });
+  const tot = L => L.reduce((a, x) => ({ tong: a.tong + x.tong, da: a.da + x.da, con: a.con + x.con }), { tong: 0, da: 0, con: 0 });
+  return [
+    { k: 'kh', ten: 'Nhân công khoán', h: '#ct', lb: ['Giao khoán', 'Đã tạm ứng', 'Còn phải trả'], items: kh, ...tot(kh) },
+    { k: 'cp', ten: 'Chi phí chung (lương, bên A…)', h: '#cp', lb: ['Phải trả', 'Đã trả', 'Còn nợ'], items: cp, ...tot(cp) },
+    { k: 'hd', ten: 'Hoá đơn', h: '#hd', lb: ['Tiền hoá đơn', 'Đã chuyển', 'Còn nợ'], items: hd, ...tot(hd) },
+  ].filter(g => g.items.length);
+}
+const SUM_S = { tong: 'Tổng chi phí', da: 'Đã trả / tạm ứng', con: 'Còn phải trả' };
+const SUM_K = { tong: 'Tổng chi phí', da: 'Tổng đã trả / tạm ứng', con: 'Tổng còn phải trả' };
+function homeSummary() {
+  const G = sumGroups(); if (!G.length) return '';
+  const T = G.reduce((a, g) => ({ tong: a.tong + g.tong, da: a.da + g.da, con: a.con + g.con }), { tong: 0, da: 0, con: 0 });
+  const p = pct(T.da, T.tong);
+  const L = debtLines(), soon = L.filter(x => x.han && daysTo(x.han) <= 7).reduce((a, x) => a + x.tien, 0);
+  const row = (k, cls) => `<button type="button" class="srow ${cls}" data-act="sum-open" data-k="${k}"><span class="sl">${SUM_S[k]}</span><span class="sv">${fmt(k === 'con' ? Math.abs(T.con) : T[k])}</span>${ic('chev')}</button>`;
+  return `<div class="card hero sumhero"><h2>Tổng hợp toàn công ty</h2>
+    ${row('tong', 'big1')}${row('da', '')}${row('con', 'red')}
+    <div class="bar"><i class="${T.da > T.tong ? 'over' : ''}" style="width:${p}%"></i></div>
+    <div class="meta">Đã trả ${p}% tổng chi phí · bấm từng dòng để xem chi tiết</div>
+    ${soon ? `<a class="soon" href="#no">${ic('bell')} Đến hạn trong 7 ngày (kể cả quá hạn): <b>${fmt(soon)}</b></a>` : ''}</div>`;
+}
+function sumOpen(k) {
+  const G = sumGroups(), idx = { tong: 0, da: 1, con: 2 }[k];
+  const v = x => k === 'con' ? x.con : x[k];
+  const tot = G.reduce((a, g) => a + v(g), 0);
+  const body = G.map(g => {
+    const items = g.items.filter(x => v(x)).sort((a, b) => v(b) - v(a));
+    return `<div class="sgrp"><button type="button" class="sgh" data-act="sum-go" data-h="${g.h}"><span>${esc(g.ten)}<small>${g.lb[idx]}</small></span><b>${fmt(v(g))}</b></button>
+      ${items.length ? items.map(x => `<button type="button" class="sgi" data-act="sum-go" data-h="${x.h}"><span>${esc(x.ten)}</span><b>${fmt(v(x))}</b></button>
+        ${x.sub ? x.sub.filter(s => v(s)).map(s => `<div class="sgs"><span>${esc(s.ten)}</span><span>${fmtN(v(s))}</span></div>`).join('') : ''}`).join('')
+        : '<div class="muted" style="padding:6px 4px">Không có khoản nào.</div>'}</div>`;
+  }).join('');
+  openSheet(SUM_K[k], `<div class="note b">${SUM_K[k]}: <b>${fmt(tot)}</b><br><small>Bấm một dòng để mở trang chi tiết.</small></div>${body}`, null, { noFocus: true });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'sum-open') sumOpen(b.dataset.k);
+  else if (b.dataset.act === 'sum-go') { closeSheet(); location.hash = b.dataset.h; }
 });

@@ -229,6 +229,7 @@ const IC = {
   wallet: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2M6 6l10-3 1 3"/>',
   bill: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
   ruler: '<rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/>',
+  check: '<path d="M5 12l5 5 9-11"/>',
   merge: '<path d="M6 3v6a6 6 0 006 6h0a6 6 0 016 6M18 3v6a6 6 0 01-6 6"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k] || ''}</svg>`;
@@ -335,10 +336,10 @@ function vHome() {
     ${searchBox('q', homeQuery, 'Tìm công trình, đội trưởng, công việc…')}
     <div id="qres"></div>
     <div id="homeBody">
-      <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><div><b>Bấm để hỏi bằng giọng nói</b><span>Ví dụ: “Đội anh Hùng còn bao nhiêu tiền?”</span></div></button>
-      ${has ? moneyBox(all, 'Tổng hợp toàn công ty') + `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
+      <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><b>Hỏi bằng giọng nói</b><span>VD: “Đội anh Hùng còn bao nhiêu?”</span></button>
+      ${homeSummary()}
+      ${has ? `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
         : `<div class="muted center" style="margin:0 0 12px">Chưa có dữ liệu — bấm <b>Thêm công trình</b> bên dưới, hoặc nhập file Excel ở mục <b>Thêm</b>.</div>`}
-      ${homeDebt()}
       <div class="qa">
         <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
         <button data-act="add-hm"><span class="ic c3">${ic('plus')}</span>Nhập công việc</button>
@@ -409,8 +410,8 @@ function vCT(id) {
     ${byDoi.length ? `<div class="sec-title">Theo đội trưởng</div>${byDoi.map(r => `<a class="item" href="#dt/${encodeURIComponent(r.n)}">${avatar(r.n)}<div class="bd"><div class="t">${esc(r.n)}</div>${mini3(r)}</div></a>`).join('')}` : ''}
     ${c.han ? `<div class="card" style="padding:12px 16px">${ic('bell')} <b>${esc(hanText(c))}</b> ${hanChip(c)}</div>` : ''}
     <div class="sec-title">Công việc giao khoán <small>${fmt(s.giao)}</small></div>
-    ${jobs.map(h => jobItem(h)).join('') || '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
-    ${jobs.length ? `<div class="btns">${jobs.length > 1 ? `<button class="btn ghost" data-act="gop" data-ct="${id}">${ic('merge')} Gộp công việc</button>` : ''}${DB.ct.length > 1 ? `<button class="btn ghost" data-act="move" data-ct="${id}">${ic('up')} Chuyển sang CT khác</button>` : ''}<a class="btn ghost" href="#kl" data-act="kl-ct" data-ct="${id}">${ic('ruler')} Tổng khối lượng</a></div>` : ''}
+    ${jobs.length ? jobListHTML(id, jobs) : '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
+    ${jobs.length ? `<div class="btns">${jobs.length > 1 ? `<button class="btn ghost" data-act="gop" data-ct="${id}">${ic('merge')} Gộp công việc</button>` : ''}${DB.ct.length > 1 ? `<button class="btn ghost" data-act="sel-mode" data-ct="${id}">${ic('up')} Chuyển sang CT khác</button>` : ''}<a class="btn ghost" href="#kl" data-act="kl-ct" data-ct="${id}">${ic('ruler')} Tổng khối lượng</a></div>` : ''}
     <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
     ${advs.map(t => advItem(t)).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
     <div class="btns mt"><button class="btn ghost" data-act="edit-ct" data-id="${id}">${ic('edit')} Sửa tên</button><button class="btn danger-ghost" data-act="del-ct" data-id="${id}">${ic('trash')} Xoá</button></div>`;
@@ -1278,8 +1279,10 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const CHANGELOG = [
+  { v: '1.8.0', d: '16/12/2026', notes: ['Trang chủ: nút hỏi giọng nói thu gọn', 'Tổng hợp toàn công ty gồm Tổng chi phí (nhân công khoán, chi phí chung, lương, hoá đơn), Đã trả / tạm ứng, Còn phải trả', 'Bấm từng dòng tổng để xem chi tiết từng khoản theo công trình, loại chi phí, người nhận, đơn vị hoá đơn'] },
+  { v: '1.7.1', d: '16/12/2026', notes: ['Trang công trình: nút “Chọn nhiều” để tích chọn nhiều công việc một lúc rồi chuyển sang công trình khác, gộp hoặc xoá', 'Ô lọc nhanh công việc trong công trình (gõ lý trình như KM297, tên đội…) và nút chọn tất cả đang hiện'] },
   { v: '1.7.0', d: '16/12/2026', notes: ['Trang chủ: nút Nhập công việc (chọn công trình, hạng mục, khối lượng, đơn vị, đơn giá, đội trưởng)', 'Gộp công việc giữ lại chi tiết từng hạng mục, từng vị trí: bấm “Xem chi tiết” để xem, có thể tách ra như cũ', 'Báo cáo, tổng hợp chỉ hiện dòng đã gộp', 'Chuyển công việc nhập nhầm sang công trình khác (chọn nhiều dòng một lúc, hoặc đổi công trình khi sửa)'] },
   { v: '1.6.0', d: '16/12/2026', notes: ['Nhập Excel cho chi phí chung, hoá đơn, tiền đã chuyển; sửa file báo cáo rồi nhập lại để cập nhật', 'File mẫu có thêm sheet Chi phí chung, Hoá đơn, Chuyển tiền', 'Hỏi giọng nói về chi phí chung, lương, hoá đơn, công nợ theo số ngày, khoản quá hạn', 'File Excel trình bày đẹp hơn: font Times New Roman, kẻ ô, cố định dòng tiêu đề, in A4 ngang vừa trang, đánh số trang, khối ký tên'] },
   { v: '1.5.0', d: '16/12/2026', notes: ['Báo cáo xem ngay trong máy, có ô tìm kiếm nhanh', 'Chi phí chung công ty: chi phí bên A, lương lái xe lái máy, lương văn phòng (lương tháng × số tháng), thêm loại chi phí tuỳ ý', 'Công nợ hoá đơn theo đơn vị: nhập hoá đơn sau thuế, tiền đã chuyển, tự trừ ra còn nợ', 'Thời hạn trả: cần trả trước ngày / có thể trả sau ngày (khoán, chi phí, hoá đơn)', 'Tra cứu công nợ cần trả trong N ngày tới, chi tiết từng người, từng đơn vị', 'Gộp công việc cùng đơn giá, cùng đội trưởng (đổi được tên)', 'Tra tổng khối lượng theo công trình và toàn bộ, kèm đơn giá, thành tiền', 'File Excel thêm các sheet: Chi phí chung, Hoá đơn, Công nợ, Khối lượng'] },

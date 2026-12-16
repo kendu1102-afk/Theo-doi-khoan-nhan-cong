@@ -1,1 +1,1 @@
-{ "version": "1.7.0", "notes": ["Nút Nhập công việc ở trang chủ", "Gộp công việc giữ chi tiết từng hạng mục, vị trí", "Chuyển công việc sang công trình khác"] }
+{ "version": "1.8.0", "notes": ["Trang chủ: tổng chi phí, đã trả, còn phải trả — bấm để xem chi tiết từng khoản", "Nút hỏi giọng nói gọn hơn", "Tích chọn nhiều công việc để chuyển công trình, gộp, xoá"] }
