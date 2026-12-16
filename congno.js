@@ -1164,31 +1164,128 @@ const getPref = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) 
 const chartsOn = () => !!getPref().charts;
 function setPref(k, v) { const p = getPref(); p[k] = v; try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) {} }
 const CH_COL = ['#0B4F8A', '#F28C28', '#14804A', '#7B4FC4', '#C62828', '#1F9FB5', '#B8860B', '#5A6B7B'];
-/* Cột ngang xếp chồng: da (đã trả) xanh lá + con (còn lại) cam; rows = [{l, da, con, href}] */
-function barChart(title, rows, o = {}) {
-  rows = rows.filter(r => (r.da || 0) + (r.con || 0) > 0);
-  if (!rows.length) return '';
-  const mx = Math.max(...rows.map(r => Math.max(0, r.da) + Math.max(0, r.con)), 1);
-  const [n1, n2] = o.names || ['Đã trả', 'Còn lại'];
-  return `<div class="card chart"><h2>${esc(title)}</h2>
-    <div class="lg"><span><i style="background:#14804A"></i>${esc(n1)}</span>${n2 ? `<span><i style="background:#F28C28"></i>${esc(n2)}</span>` : ''}</div>
-    ${rows.slice(0, o.max || 12).map(r => { const a = Math.max(0, r.da), c = Math.max(0, r.con);
-      const w = x => (x / mx * 100).toFixed(1) + '%';
-      const lab = `<div class="bl"><span>${esc(r.l)}</span><b>${fmtShort(a + c)}</b></div>`;
-      const bar = `<div class="bb"><i style="width:${w(a)};background:#14804A"></i><i style="width:${w(c)};background:#F28C28"></i></div>`;
-      return r.href ? `<a class="br" href="${esc(r.href)}">${lab}${bar}</a>` : `<div class="br">${lab}${bar}</div>`; }).join('')}
-    ${rows.length > (o.max || 12) ? `<div class="muted" style="font-size:.8rem">Hiện ${o.max || 12}/${rows.length} mục lớn nhất.</div>` : ''}</div>`;
+/* ---------- 10 kiểu biểu đồ (chọn ở Thêm → Cài đặt) ---------- */
+const CHART_TYPES = [
+  ['hbar', 'Thanh ngang', '<rect x="3" y="5" width="22" height="5" rx="2"/><rect x="3" y="13" width="15" height="5" rx="2"/><rect x="3" y="21" width="19" height="5" rx="2"/>'],
+  ['column', 'Cột đứng', '<rect x="4" y="12" width="5" height="14" rx="1.5"/><rect x="12" y="5" width="5" height="21" rx="1.5"/><rect x="20" y="16" width="5" height="10" rx="1.5"/>'],
+  ['pie', 'Tròn', '<circle cx="14" cy="14" r="11" fill="none" stroke-width="2.5"/><path d="M14 14V3A11 11 0 0 1 24.5 17.5Z"/>'],
+  ['donut', 'Vành khuyên', '<circle cx="14" cy="14" r="9" fill="none" stroke-width="6" stroke-dasharray="36 21"/>'],
+  ['line', 'Đường', '<polyline points="3,22 10,12 16,17 25,5" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="10" cy="12" r="2"/><circle cx="25" cy="5" r="2"/>'],
+  ['area', 'Vùng', '<polygon points="3,25 3,17 10,10 16,15 25,6 25,25" opacity=".85"/>'],
+  ['treemap', 'Ô chữ nhật (Treemap)', '<rect x="3" y="3" width="14" height="14" rx="2"/><rect x="19" y="3" width="7" height="8" rx="2"/><rect x="19" y="13" width="7" height="13" rx="2"/><rect x="3" y="19" width="14" height="7" rx="2"/>'],
+  ['waterfall', 'Thác nước', '<rect x="3" y="14" width="5" height="11" rx="1.5"/><rect x="10" y="8" width="5" height="8" rx="1.5"/><rect x="17" y="4" width="5" height="6" rx="1.5"/><rect x="24" y="4" width="2.5" height="21" rx="1"/>'],
+  ['radar', 'Mạng nhện (Radar)', '<polygon points="14,3 25,11 21,24 7,24 3,11" fill="none" stroke-width="1.6"/><polygon points="14,8 20,12 18,20 10,20 8,12" opacity=".85"/>'],
+  ['pareto', 'Pareto', '<rect x="3" y="7" width="5" height="19" rx="1.5"/><rect x="10" y="14" width="5" height="12" rx="1.5"/><rect x="17" y="19" width="5" height="7" rx="1.5"/><polyline points="5,6 13,8 21,5 26,4" fill="none" stroke-width="2" stroke-linecap="round"/>']
+];
+const chartType = () => { const t = getPref().chartType; return CHART_TYPES.some(x => x[0] === t) ? t : ''; };
+const SER_C = ['#14804A', '#F28C28'];
+const tot1 = x => x.v.reduce((a, b) => a + Math.max(0, b), 0);
+const shortL = (t, n) => { t = String(t); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const ixLegend = (items, comp, ser) => `<div class="ix">${items.map((x, i) => {
+  const a = `<span class="ixn" style="background:${comp ? CH_COL[i % CH_COL.length] : '#0B4F8A'}">${i + 1}</span><span class="ixl">${esc(x.l)}</span>`;
+  const v = comp || ser.length < 2 ? `<b>${fmtShort(tot1(x))}</b>` : `<b>${fmtShort(tot1(x))}</b><small><em style="color:${SER_C[0]}">${fmtShort(x.v[0])}</em> / <em style="color:${SER_C[1]}">${fmtShort(x.v[1])}</em></small>`;
+  return x.href ? `<a class="ixr" href="${esc(x.href)}">${a}${v}</a>` : `<div class="ixr">${a}${v}</div>`; }).join('')}</div>`;
+function treemapLayout(items, x, y, w, h, out) {
+  if (items.length === 1) { out.push({ it: items[0], x, y, w, h }); return; }
+  const tot = items.reduce((a, b) => a + b.t, 0); let acc = 0, k = 0;
+  while (k < items.length - 1 && acc + items[k].t / 2 < tot / 2) { acc += items[k].t; k++; }
+  k = Math.max(1, k);
+  const a = items.slice(0, k), b = items.slice(k), ta = a.reduce((s, q) => s + q.t, 0), r = ta / tot;
+  if (w >= h) { treemapLayout(a, x, y, w * r, h, out); treemapLayout(b, x + w * r, y, w * (1 - r), h, out); }
+  else { treemapLayout(a, x, y, w, h * r, out); treemapLayout(b, x, y + h * r, w, h * (1 - r), out); }
 }
-/* Biểu đồ tròn (donut): parts = [{l, v}] */
-function donutChart(title, parts, centerLb) {
-  parts = parts.filter(p => p.v > 0); const tot = parts.reduce((a, p) => a + p.v, 0);
-  if (!tot) return '';
-  const R = 52, C = 2 * Math.PI * R; let off = 0;
-  const arcs = parts.map((p, i) => { const len = p.v / tot * C, a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CH_COL[i % CH_COL.length]}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`; off += len; return a; }).join('');
-  return `<div class="card chart"><h2>${esc(title)}</h2><div class="dn-wrap">
-    <svg viewBox="0 0 140 140" class="dn-svg" role="img" aria-label="${esc(title)}">${arcs}<text x="70" y="66" text-anchor="middle" font-size="11" fill="#667">${esc(centerLb || 'Tổng')}</text><text x="70" y="84" text-anchor="middle" font-size="13" font-weight="800" fill="#0B4F8A">${fmtShort(tot)}</text></svg>
-    <div class="dn-lg">${parts.map((p, i) => `<div><i style="background:${CH_COL[i % CH_COL.length]}"></i><span>${esc(p.l)}</span><b>${Math.round(p.v / tot * 100)}%</b><small>${fmtShort(p.v)}</small></div>`).join('')}</div></div></div>`;
+function mkChart(title, items, o = {}) {
+  items = items.filter(x => tot1(x) > 0);
+  if (!items.length) return '';
+  const comp = !!o.comp, names = (o.names || []).filter(Boolean);
+  const ser = comp ? [{ n: '', c: '#0B4F8A' }] : (names.length > 1 ? [{ n: names[0], c: SER_C[0] }, { n: names[1], c: SER_C[1] }] : [{ n: names[0] || '', c: '#0B4F8A' }]);
+  const type = o.type || chartType() || (comp ? 'donut' : 'hbar');
+  const keepOrder = type === 'line' || type === 'area';
+  if (!keepOrder) items = items.slice().sort((a, b) => tot1(b) - tot1(a));
+  const cap = type === 'radar' ? 8 : (type === 'pie' || type === 'donut') ? 7 : (o.max || 12);
+  let more = 0;
+  if (items.length > cap) {
+    if (type === 'pie' || type === 'donut') { const rest = items.slice(cap - 1); items = items.slice(0, cap - 1); items.push({ l: 'Khác', v: ser.map((_, k) => rest.reduce((a, b) => a + Math.max(0, b.v[k] || 0), 0)) }); }
+    else { more = items.length - cap; items = items.slice(0, cap); }
+  }
+  const T = items.reduce((a, x) => a + tot1(x), 0), n = items.length;
+  const colOf = (x, i, k = 0) => comp ? CH_COL[i % CH_COL.length] : ser[k].c;
+  const head = `<h2>${esc(title)}</h2>` + (!comp && ['hbar', 'column', 'line', 'area', 'radar'].includes(type) && ser.length ? `<div class="lg">${ser.filter(q => q.n).map(q => `<span><i style="background:${q.c}"></i>${esc(q.n)}</span>`).join('')}</div>` : '');
+  const foot = more ? `<div class="muted" style="font-size:.8rem">Hiện ${n}/${n + more} mục lớn nhất.</div>` : '';
+  const wrap = body => `<div class="card chart" data-ct="${type}">${head}${body}${foot}</div>`;
+  const W = 320, svg = (h, inner) => `<svg viewBox="0 0 ${W} ${h}" class="cs" role="img" aria-label="${esc(title)}">${inner}</svg>`;
+  const txt = (x, y, t, a = 'middle', sz = 9, f = '#556', wt = 400) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}" fill="${f}" font-weight="${wt}">${esc(t)}</text>`;
+  if (type === 'hbar') {
+    const mx = Math.max(...items.map(tot1), 1);
+    return wrap(items.map((x, i) => { const w = v => (Math.max(0, v) / mx * 100).toFixed(1) + '%';
+      const lab = `<div class="bl"><span>${esc(x.l)}</span><b>${fmtShort(tot1(x))}</b></div>`;
+      const bar = `<div class="bb">${x.v.map((v, k) => `<i style="width:${w(v)};background:${colOf(x, i, k)}"></i>`).join('')}</div>`;
+      return x.href ? `<a class="br" href="${esc(x.href)}">${lab}${bar}</a>` : `<div class="br">${lab}${bar}</div>`; }).join(''));
+  }
+  if (type === 'pie' || type === 'donut') {
+    const R = type === 'pie' ? 35 : 52, SW = type === 'pie' ? 70 : 26, C = 2 * Math.PI * R; let off = 0;
+    const arcs = items.map((x, i) => { const len = tot1(x) / T * C; const a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CH_COL[i % CH_COL.length]}" stroke-width="${SW}" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`; off += len; return a; }).join('');
+    const mid = type === 'donut' ? `<text x="70" y="66" text-anchor="middle" font-size="11" fill="#667">${esc(o.center || 'Tổng')}</text><text x="70" y="84" text-anchor="middle" font-size="13" font-weight="800" fill="#0B4F8A">${fmtShort(T)}</text>` : '';
+    return wrap(`<div class="dn-wrap"><svg viewBox="0 0 140 140" class="dn-svg" role="img">${arcs}${mid}</svg>
+      <div class="dn-lg">${items.map((x, i) => { const inner = `<i style="background:${CH_COL[i % CH_COL.length]}"></i><span>${esc(x.l)}</span><b>${Math.round(tot1(x) / T * 100)}%</b><small>${fmtShort(tot1(x))}</small>`; return x.href ? `<a href="${esc(x.href)}" class="dnr">${inner}</a>` : `<div>${inner}</div>`; }).join('')}</div></div>`);
+  }
+  if (type === 'treemap') {
+    const out = []; treemapLayout(items.map((x, i) => ({ x, i, t: tot1(x) })).sort((a, b) => b.t - a.t), 0, 0, 100, 100, out);
+    return wrap(`<div class="tm">${out.map(r => { const x = r.it.x, big = r.w > 22 && r.h > 18;
+      const st = `left:${r.x.toFixed(2)}%;top:${r.y.toFixed(2)}%;width:${r.w.toFixed(2)}%;height:${r.h.toFixed(2)}%;background:${CH_COL[r.it.i % CH_COL.length]}`;
+      const inner = `<span>${big ? `<b>${esc(shortL(x.l, 22))}</b><em>${fmtShort(r.it.t)} · ${Math.round(r.it.t / T * 100)}%</em>` : `<b>${r.it.i + 1}</b>`}</span>`;
+      return x.href ? `<a class="tmc" style="${st}" href="${esc(x.href)}">${inner}</a>` : `<div class="tmc" style="${st}">${inner}</div>`; }).join('')}</div>${ixLegend(items, comp, ser)}`);
+  }
+  if (type === 'radar') {
+    if (n < 3) return mkChart(title, items, Object.assign({}, o, { type: 'hbar' }));
+    const cx = 160, cy = 130, R = 78, mx = Math.max(...items.flatMap(x => x.v.map(v => Math.max(0, v))), 1);
+    const pt = (i, f) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+    let g = [0.25, 0.5, 0.75, 1].map(f => `<polygon points="${items.map((_, i) => pt(i, f).map(q => q.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#D5DCE4" stroke-width="1"/>`).join('');
+    g += items.map((_, i) => { const [x, y] = pt(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#D5DCE4"/>`; }).join('');
+    const sc = comp ? [{ c: '#0B4F8A' }] : ser;
+    g += sc.map((q, k) => `<polygon points="${items.map((x, i) => pt(i, Math.max(0, x.v[k] || 0) / mx).map(z => z.toFixed(1)).join(',')).join(' ')}" fill="${q.c}" fill-opacity=".28" stroke="${q.c}" stroke-width="2"/>`).join('');
+    g += items.map((x, i) => { const [px, py] = pt(i, 1.2), a = px < cx - 6 ? 'end' : px > cx + 6 ? 'start' : 'middle'; return txt(px.toFixed(1), (py + 3).toFixed(1), `${i + 1}. ${shortL(x.l, 11)}`, a, 8.5); }).join('');
+    return wrap(svg(260, g) + ixLegend(items, comp, ser));
+  }
+  /* các kiểu có trục: column, line, area, waterfall, pareto */
+  const L = 12, Rr = type === 'pareto' ? 28 : 8, top = 16, base = 150, pw = W - L - Rr, ph = base - top, slot = pw / n, xc = i => L + slot * (i + .5);
+  let g = '';
+  const grid = mx => [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - Rr}" y1="${(base - ph * f).toFixed(1)}" y2="${(base - ph * f).toFixed(1)}" stroke="#E3E9F0"/>${f > 0 && f < 1 ? txt(L + 1, (base - ph * f - 2).toFixed(1), fmtShort(mx * f), 'start', 7.5, '#8896A6') : ''}`).join('');
+  const xl = items.map((_, i) => txt(xc(i).toFixed(1), base + 12, i + 1, 'middle', 9, '#556', 700)).join('');
+  if (type === 'column') {
+    const mx = Math.max(...items.map(tot1), 1), bw = Math.min(34, slot * .62); g = grid(mx);
+    items.forEach((x, i) => { let y = base; x.v.forEach((v, k) => { const h = Math.max(0, v) / mx * ph; y -= h; g += `<rect x="${(xc(i) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${colOf(x, i, k)}"/>`; });
+      if (n <= 8) g += txt(xc(i).toFixed(1), (y - 3).toFixed(1), fmtShort(tot1(x)), 'middle', 7.5, '#334', 700); });
+    return wrap(svg(170, g + xl) + ixLegend(items, comp, ser));
+  }
+  if (type === 'line' || type === 'area') {
+    const mx = Math.max(...items.flatMap(x => x.v.map(v => Math.max(0, v))), 1); g = grid(mx);
+    const sc = comp ? [{ c: '#0B4F8A' }] : ser;
+    sc.forEach((q, k) => { const pts = items.map((x, i) => [xc(i), base - Math.max(0, x.v[k] || 0) / mx * ph]);
+      if (type === 'area') g += `<polygon points="${xc(0).toFixed(1)},${base} ${pts.map(z => z.map(m => m.toFixed(1)).join(',')).join(' ')} ${xc(n - 1).toFixed(1)},${base}" fill="${q.c}" fill-opacity=".25"/>`;
+      g += `<polyline points="${pts.map(z => z.map(m => m.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${q.c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map(z => `<circle cx="${z[0].toFixed(1)}" cy="${z[1].toFixed(1)}" r="3.4" fill="#fff" stroke="${q.c}" stroke-width="2"/>`).join(''); });
+    return wrap(svg(170, g + xl) + ixLegend(items, comp, ser));
+  }
+  if (type === 'waterfall') {
+    const mx = T; g = grid(mx); let acc = 0; const bw = Math.min(30, slot * .62);
+    items.forEach((x, i) => { const v = tot1(x), y1 = base - acc / mx * ph, y2 = base - (acc + v) / mx * ph;
+      g += `<rect x="${(xc(i) - bw / 2).toFixed(1)}" y="${y2.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y1 - y2).toFixed(1)}" rx="2" fill="${CH_COL[i % CH_COL.length]}"/>`;
+      if (i < n - 1) g += `<line x1="${(xc(i) + bw / 2).toFixed(1)}" x2="${(xc(i + 1) - bw / 2).toFixed(1)}" y1="${y2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#8896A6" stroke-dasharray="2 2"/>`; acc += v; });
+    g += `<text x="${(W - Rr - 2)}" y="${top - 4}" text-anchor="end" font-size="9" fill="#0B4F8A" font-weight="800">Tổng ${fmtShort(T)}</text>`;
+    return wrap(svg(170, g + xl) + ixLegend(items, comp, ser));
+  }
+  if (type === 'pareto') {
+    const mx = Math.max(...items.map(tot1), 1), bw = Math.min(32, slot * .6); g = grid(mx); let acc = 0; const pts = [];
+    items.forEach((x, i) => { const v = tot1(x), h = v / mx * ph; g += `<rect x="${(xc(i) - bw / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="#0B4F8A"/>`; acc += v; pts.push([xc(i), base - acc / T * ph]); });
+    g += `<polyline points="${pts.map(z => z.map(m => m.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#F28C28" stroke-width="2.6" stroke-linejoin="round"/>` + pts.map(z => `<circle cx="${z[0].toFixed(1)}" cy="${z[1].toFixed(1)}" r="3" fill="#F28C28"/>`).join('');
+    g += [0, 50, 100].map(f => txt(W - Rr + 3, (base - ph * f / 100 + 3).toFixed(1), f + '%', 'start', 7.5, '#F28C28', 700)).join('');
+    return wrap(svg(170, g + xl) + `<div class="lg" style="margin-top:2px"><span><i style="background:#0B4F8A"></i>Giá trị</span><span><i style="background:#F28C28"></i>% cộng dồn</span></div>` + ixLegend(items, comp, ser));
+  }
+  return '';
 }
+const barChart = (title, rows, o = {}) => { const nm = (o.names || []).filter(Boolean);
+  return mkChart(title, rows.map(r => ({ l: r.l, v: nm.length > 1 ? [r.da || 0, r.con || 0] : [(r.da || 0) + (nm.length > 1 ? 0 : 0)], href: r.href })), { names: nm, max: o.max }); };
+const donutChart = (title, parts, centerLb) => mkChart(title, parts.map(p => ({ l: p.l, v: [p.v] })), { comp: true, center: centerLb });
 /* Các nhóm biểu đồ theo từng màn */
 function chartsHome() {
   if (!chartsOn()) return '';
@@ -1261,11 +1358,17 @@ function chartsHDUnit(u) {
 }
 window.chartsOn = chartsOn; window.setPref = setPref;
 function settingsHTML() {
-  const on = chartsOn();
+  const on = chartsOn(), cur = chartType();
+  const sample = [{ l: 'Công trình A', v: [45e6, 51e6] }, { l: 'Công trình B', v: [10e6, 35e6] }, { l: 'Đột xuất Km201', v: [20e6, 15e6] }, { l: 'Km0-Km6', v: [8e6, 30e6] }, { l: 'Km285', v: [12e6, 9e6] }];
   return `<div class="sec-title">Cài đặt</div>
-    <button class="item" data-act="tog-charts" role="switch" aria-checked="${on}"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Dùng biểu đồ</div><div class="s">${on ? 'Đang bật: báo cáo, thống kê hiển thị kèm biểu đồ' : 'Đang tắt: hiển thị bảng số như bình thường'}</div></div><span class="sw ${on ? 'on' : ''}"><i></i></span></button>`;
+    <button class="item" data-act="tog-charts" role="switch" aria-checked="${on}"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Dùng biểu đồ</div><div class="s">${on ? 'Đang bật: báo cáo, thống kê hiển thị kèm biểu đồ' : 'Đang tắt: hiển thị bảng số như bình thường'}</div></div><span class="sw ${on ? 'on' : ''}"><i></i></span></button>
+    ${on ? `<div class="card ctypes"><h2>Chọn kiểu biểu đồ</h2>
+      <div class="ctg">${CHART_TYPES.map(([k, n, ic2]) => `<button type="button" class="cty ${cur === k ? 'on' : ''}" data-act="pick-chart" data-v="${k}"><svg viewBox="0 0 28 28" fill="currentColor" stroke="currentColor">${ic2}</svg><span>${n}</span></button>`).join('')}</div>
+      <button type="button" class="linkbtn" data-act="pick-chart" data-v="" style="margin-top:8px">${cur ? 'Về mặc định (thanh ngang + vành khuyên)' : '✓ Đang dùng mặc định (thanh ngang + vành khuyên)'}</button></div>
+      ${mkChart('Xem trước: ' + (cur ? CHART_TYPES.find(x => x[0] === cur)[1] : 'mặc định'), sample, { names: ['Đã trả', 'Còn lại'], type: cur || 'hbar' })}` : ''}`;
 }
 window.settingsHTML = settingsHTML;
+document.addEventListener('click', e => { const c = e.target.closest('[data-act="pick-chart"]'); if (c) { setPref('chartType', c.dataset.v); render(); return; } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="tog-charts"]'); if (!b) return; setPref('charts', !chartsOn()); render(); toast(chartsOn() ? 'Đã bật biểu đồ' : 'Đã tắt biểu đồ'); });
 
 /* ===== Phím "Tìm" trên bàn phím / nút "Xem": đóng bàn phím và cuộn tới bảng kết quả ===== */
