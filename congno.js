@@ -225,6 +225,7 @@ function debtLines() {
     const jobs = DB.hm.filter(h => h.ctId === c.id), advs = DB.tu.filter(t => t.ctId === c.id);
     const names = [];
     [...jobs.map(h => h.doi), ...advs.map(t => t.doi)].forEach(n => { if (n && n.trim() && !names.some(x => sameName(x, n))) names.push(n.trim()); });
+    if ([...jobs, ...advs].some(x => !(x.doi || '').trim())) names.push('');
     names.forEach(n => {
       // Tạm ứng trừ dần vào các việc có hạn sớm nhất; mỗi nhóm hạn thành một dòng công nợ
       const mine = jobs.filter(h => sameName(h.doi, n)).sort((a, b) => (a.han || '9999').localeCompare(b.han || '9999'));
@@ -237,7 +238,7 @@ function debtLines() {
         if (!grp.has(k)) grp.set(k, { han: h.han, hanKieu: h.hanKieu, tien: 0, names: [] });
         const G = grp.get(k); G.tien += t - p; G.names.push(h.ten);
       });
-      grp.forEach(G => out.push({ loai: 'khoan', ai: n, noiDung: c.ten + (grp.size > 1 ? ` · ${G.names.length} việc` : ''), tien: G.tien, han: G.han, hanKieu: G.hanKieu, link: 'ct/' + c.id }));
+      grp.forEach(G => out.push({ loai: 'khoan', ai: n || '(Chưa ghi đội trưởng)', noiDung: c.ten + (grp.size > 1 ? ` · ${G.names.length} việc` : ''), tien: G.tien, han: G.han, hanKieu: G.hanKieu, link: 'ct/' + c.id }));
     });
   });
   DB.cp.forEach(r => { const con = cpPhai(r) - round(r.daTra); if (con > 0) out.push({ loai: 'cp', ai: r.ten, noiDung: nhomName(r.nhom) + (r.ghiChu ? ' · ' + r.ghiChu : ''), tien: con, han: r.han, hanKieu: r.hanKieu, id: r.id }); });
@@ -278,7 +279,7 @@ function noResults() {
   const over = L.filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).reduce((a, x) => a + x.tien, 0);
   return `<div class="notot"><div><small>Tổng cần trả${filt ? ' (đang lọc)' : ''}</small><b>${fmt(tot)}</b></div><span>${L.length} khoản${over ? ` · <em>quá hạn ${fmtShort(over)}</em>` : ''}</span></div>
     ${noDays != null ? `<button type="button" class="chip" data-act="no-clear" style="margin:0 0 8px">Đang lọc trong ${noDays} ngày tới — bỏ lọc ✕</button>` : ''}
-    ${Math.abs(diff) > 0 ? `<div class="hint muted" style="margin:0 0 8px">Số này khớp “Còn phải trả” ngoài màn hình chính; ${diff < 0 ? `đã trừ ${fmt(-diff)} tạm ứng/trả vượt` : `còn ${fmt(diff)} chưa chia vào danh sách bên dưới`}.</div>` : ''}
+    ${Math.abs(diff) > 0 ? `<div class="notot-note">Số này khớp “Còn phải trả” ngoài màn hình chính; ${diff < 0 ? `đã trừ ${fmt(-diff)} tạm ứng/trả vượt` : `còn ${fmt(diff)} chưa chia vào danh sách bên dưới`}.</div>` : ''}
     ${dateGroups(L) || emptyBox('bell', 'Không có khoản nào', 'Không có công nợ phù hợp.')}
     ${chartsNo(L)}
     <div class="hint muted center" style="margin-bottom:12px">Đặt thời hạn trả: khoán ở “Sửa” từng công việc; chi phí, hoá đơn ở từng khoản.</div>`;
