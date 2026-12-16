@@ -1280,8 +1280,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.2';
+const APP_VERSION = '1.8.3';
 const CHANGELOG = [
+  { v: '1.8.3', d: '16/12/2026', notes: ['Chọn nhiều: dòng khác đơn giá (hoặc khác đội, đơn vị) với dòng chọn đầu tiên được tô đỏ, ghi rõ lý do và báo ngay khi tích; nút Gộp bị khoá cho tới khi bỏ chọn các dòng đó'] },
   { v: '1.8.2', d: '16/12/2026', notes: ['Bấm vào dòng đã gộp để xem chi tiết từng hạng mục, vị trí', 'Sửa ngay trong đó: tên dòng gộp, đơn giá chung, tên, khối lượng, vị trí từng hạng mục — tự cộng lại khối lượng, thành tiền', 'Ở chế độ Chọn nhiều vẫn có nút xem chi tiết dòng gộp'] },
   { v: '1.8.1', d: '16/12/2026', notes: ['Gộp công việc: ô tên chỉ gợi ý phần chữ chung của các dòng (bỏ lý trình), không chung thì để trống cho anh tự gõ'] },
   { v: '1.8.0', d: '16/12/2026', notes: ['Trang chủ: nút hỏi giọng nói thu gọn', 'Tổng hợp toàn công ty gồm Tổng chi phí (nhân công khoán, chi phí chung, lương, hoá đơn), Đã trả / tạm ứng, Còn phải trả', 'Bấm từng dòng tổng để xem chi tiết từng khoản theo công trình, loại chi phí, người nhận, đơn vị hoá đơn'] },

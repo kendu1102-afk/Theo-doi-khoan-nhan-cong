@@ -431,3 +431,7 @@ body::before{background:
 .gopf .gdv{font-size:.85rem;opacity:.9}
 .gopf .gtt{margin-left:auto;white-space:nowrap;color:#FFE2A6;font-size:.92rem}
 .gopf .gpgc{font-size:.85rem!important;padding:6px 10px!important}
+
+.job.selj.khac{outline:3px solid #F5A3A3;background:#FFF1F1}
+.job.selj .khac-w{margin-top:6px;font-size:.8rem;font-weight:700;color:#B42318}
+.selbar .sb-w{font-size:.8rem;color:#FFD2D2;font-weight:700;margin:-2px 0 6px}

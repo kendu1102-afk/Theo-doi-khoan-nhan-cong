@@ -432,13 +432,34 @@ function selBarHTML() {
   const list = DB.hm.filter(h => sel.has(h.id));
   const tot = list.reduce((a, h) => a + ttHM(h), 0);
   const canGop = list.length > 1 && list.every(h => h.kl && h.dg) && new Set(list.map(gopKey)).size === 1;
+  const f = selFirst(), nk = list.filter(h => gopKhac(h, f)).length;
   return `<div class="sb-t">Đã chọn <b>${list.length}</b> công việc${list.length ? ` · ${fmt(tot)}` : ''}</div>
+    ${nk ? `<div class="sb-w">⚠ ${nk} dòng khác đơn giá/đội/đơn vị với dòng chọn đầu — không gộp được</div>` : ''}
     <div class="sb-b"><button class="btn ok" data-act="sel-move" ${list.length ? '' : 'disabled'}>${ic('up')} Chuyển CT</button>
     <button class="btn" data-act="sel-gop" ${canGop ? '' : 'disabled'} title="Gộp được khi cùng đội, cùng đơn giá, cùng đơn vị">${ic('merge')} Gộp</button>
     <button class="btn danger-ghost" data-act="sel-del" ${list.length ? '' : 'disabled'}>${ic('trash')} Xoá</button></div>`;
 }
+/* Dòng đầu tiên được chọn làm chuẩn để gộp: dòng khác đơn giá / đội / đơn vị bị đánh dấu */
+const selFirst = () => { for (const id of sel) { const h = DB.hm.find(x => x.id === id); if (h) return h; } return null; };
+function gopKhac(h, f) {
+  if (!f || h === f) return '';
+  const r = [];
+  if (round(h.dg) !== round(f.dg)) r.push(`đơn giá ${fmtN(h.dg)} đ khác ${fmtN(f.dg)} đ`);
+  if (nd(h.dv) !== nd(f.dv)) r.push(`đơn vị “${h.dv || '—'}” khác “${f.dv || '—'}”`);
+  if (nd(h.doi) !== nd(f.doi)) r.push(`đội ${h.doi || 'chưa giao'} khác ${f.doi || 'chưa giao'}`);
+  if (!h.kl || !h.dg) r.push('chưa có khối lượng hoặc đơn giá');
+  return r.join(', ');
+}
 const updSel = () => {
-  document.querySelectorAll('#jlist .selj').forEach(b => b.classList.toggle('on', sel.has(b.dataset.id)));
+  const f = selFirst();
+  document.querySelectorAll('#jlist .selj').forEach(b => {
+    const on = sel.has(b.dataset.id); b.classList.toggle('on', on);
+    const h = on && DB.hm.find(x => x.id === b.dataset.id);
+    const k = h ? gopKhac(h, f) : '';
+    b.classList.toggle('khac', !!k);
+    let w = b.querySelector('.khac-w'); if (w) w.remove();
+    if (k) b.insertAdjacentHTML('beforeend', `<div class="khac-w">⚠ Không gộp được với dòng chọn đầu: ${esc(k)}</div>`);
+  });
   const bar = $('#selbar'); if (bar) bar.innerHTML = selBarHTML();
 };
 function filterJobs(q) {
@@ -926,8 +947,14 @@ document.addEventListener('click', e => {
       if (selCt) { const t = $('.jtools'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       break;
     }
-    case 'sel-tog': if (sel.has(id)) sel.delete(id); else sel.add(id); updSel(); break;
-    case 'sel-all': document.querySelectorAll('#jlist .jw:not([hidden]) .selj').forEach(x => sel.add(x.dataset.id)); updSel(); break;
+    case 'sel-tog': if (sel.has(id)) sel.delete(id); else {
+        const f = selFirst(), h = DB.hm.find(x => x.id === id), k = h && f ? gopKhac(h, f) : '';
+        sel.add(id);
+        if (k) toast(`⚠ Khác dòng đầu: ${k}. Không gộp được (vẫn chuyển CT, xoá được).`);
+      } updSel(); break;
+    case 'sel-all': { document.querySelectorAll('#jlist .jw:not([hidden]) .selj').forEach(x => sel.add(x.dataset.id)); updSel();
+      const f = selFirst(), nk = DB.hm.filter(h => sel.has(h.id) && gopKhac(h, f)).length;
+      if (nk) toast(`⚠ ${nk} dòng khác đơn giá/đội/đơn vị dòng đầu — không gộp được.`); break; }
     case 'sel-none': sel.clear(); updSel(); break;
     case 'sel-move': if (sel.size) selMove(); break;
     case 'sel-move-ok': {
