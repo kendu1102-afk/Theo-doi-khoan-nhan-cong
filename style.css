@@ -237,3 +237,47 @@ svg.spin{animation:spin 1s linear infinite}
 .trash-item .t-name{font-weight:800;font-size:1.08rem;word-break:break-word}
 .trash-item .t-money{font-weight:800;color:var(--pri);margin:6px 0 2px}
 @media (max-width:599px){.qa button:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:72px}}
+
+/* ===== Giao diện nền sang trọng: navy chuyển sắc + lưới bản vẽ + điểm nhấn vàng đồng ===== */
+:root{--gold:#E9B44C;--gold-l:#F5D08A;--navy:#0A1F3C}
+html{background:var(--navy)}
+body{background:transparent;position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/32px 32px,
+    radial-gradient(900px 520px at 0% -5%,rgba(242,140,40,.20),transparent 60%),
+    radial-gradient(800px 600px at 105% 15%,rgba(70,150,240,.28),transparent 60%),
+    radial-gradient(700px 500px at 50% 110%,rgba(233,180,76,.14),transparent 60%),
+    linear-gradient(180deg,#0D2A50 0%,#0A1F3C 55%,#081830 100%)}
+.topbar{background:rgba(8,26,52,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(233,180,76,.28);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.topbar .logo{background:linear-gradient(135deg,#F5C76A,#D9902A);color:#2A1A05;box-shadow:0 2px 8px rgba(233,180,76,.35)}
+.topbar .tb-btn{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12)}
+.tabbar{background:rgba(7,22,44,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(233,180,76,.25);box-shadow:0 -4px 18px rgba(0,0,0,.3)}
+.tabbar a{color:#93A6C1}
+.tabbar a.on{color:var(--gold-l)}
+.tabbar a.on span{border-bottom:2px solid var(--gold);padding-bottom:1px}
+
+:root{--sh:0 8px 24px rgba(0,0,0,.28)}
+.search input{border-color:rgba(233,180,76,.55);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.search input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(233,180,76,.25)}
+.voice-cta{box-shadow:0 10px 26px rgba(226,105,30,.35);border:1px solid rgba(255,255,255,.18)}
+.hero{background:linear-gradient(135deg,#17589E 0%,#0F3C70 100%);border:1px solid rgba(233,180,76,.35);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(233,180,76,.22),transparent 70%);pointer-events:none}
+.hero h2{color:var(--gold-l)}
+.hero .bar>i{background:linear-gradient(90deg,#7CE0A6,#E9D27A)}
+
+.sec-title{color:rgba(255,255,255,.9)}
+.sec-title small{color:rgba(255,255,255,.62)}
+.sec-title a{color:var(--gold-l)}
+.res-group h3{color:rgba(255,255,255,.72)}
+.app>.muted,#homeBody>.muted{color:rgba(255,255,255,.72)}
+.app>.muted b,#homeBody>.muted b{color:#fff}
+.seg{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12)}
+.seg button{color:rgba(255,255,255,.78)}
+.seg button.on{background:#fff;color:var(--pri)}
+.toast{border:1px solid rgba(233,180,76,.4)}
+.qa button{border:1px solid rgba(255,255,255,.6)}
+.item,.job,.adv,.card{border:1px solid rgba(255,255,255,.55)}
+.hero.card{border-color:rgba(233,180,76,.35)}
+@media (min-width:600px){.qa{grid-template-columns:repeat(5,1fr)}.qa button{font-size:.92rem}}
