@@ -312,8 +312,8 @@ function vHome() {
     <div id="homeBody">
       <button class="voice-cta" data-act="voice"><div class="mic">${ic('mic')}</div><div><b>Bấm để hỏi bằng giọng nói</b><span>Ví dụ: “Đội anh Hùng còn bao nhiêu tiền?”</span></div></button>
       ${has ? moneyBox(all, 'Tổng hợp toàn công ty') + `<div class="muted center" style="margin:-4px 0 12px">${DB.ct.length} công trình · ${leaders().length} đội trưởng · ${DB.tu.length} lần tạm ứng</div>`
-        : emptyBox('excel', 'Chưa có dữ liệu', 'Hãy tải file Excel giao khoán lên, hoặc thêm công trình bằng tay.',
-          `<div class="btns one mt"><button class="btn ok block" data-act="template">${ic('down')} 1. Tải file Excel mẫu về điền</button><button class="btn acc block" data-act="pick-file">${ic('up')} 2. Tải file đã điền lên</button><button class="btn ghost block" data-act="add-ct">${ic('plus')} Thêm công trình bằng tay</button><button class="btn light block" data-act="demo">Dùng thử dữ liệu mẫu</button></div>`)}
+        : emptyBox('excel', 'Chưa có dữ liệu', 'Nhập nhanh bằng Excel ở mục <strong style="color:var(--pri)">Thêm</strong> (góc dưới bên phải), hoặc thêm công trình bằng tay.',
+          `<div class="btns one mt"><button class="btn ghost block" data-act="add-ct">${ic('plus')} Thêm công trình bằng tay</button><button class="btn light block" data-act="demo">Dùng thử dữ liệu mẫu</button></div>`)}
       <div class="qa">
         <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
         <button data-act="import"><span class="ic c3">${ic('excel')}</span>Nhập từ Excel</button>
@@ -461,8 +461,8 @@ function vMore() {
     <div class="sec-title">Đồng bộ giữa các máy</div>
     <div id="syncPanel">${window.syncPanelHTML ? syncPanelHTML() : ''}</div>
     <div class="sec-title">Nhập dữ liệu</div>
-    <button class="item" data-act="pick-file"><div class="av" style="background:var(--acc-l);color:#C25E0F">${ic('up')}</div><div class="bd"><div class="t">Tải file Excel lên</div><div class="s">Nhập nhanh công trình, công việc, đơn giá, đội trưởng, tạm ứng</div></div>${ic('chev', 'chev')}</button>
-    <button class="item" data-act="template"><div class="av" style="background:var(--ok-l);color:var(--ok)">${ic('excel')}</div><div class="bd"><div class="t">Tải file Excel mẫu</div><div class="s">Điền theo mẫu rồi tải lên lại</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="template"><div class="av" style="background:var(--ok-l);color:var(--ok)">${ic('down')}</div><div class="bd"><div class="t">1. Tải file Excel mẫu về điền</div><div class="s">Mẫu có sẵn khung, công thức thành tiền</div></div>${ic('chev', 'chev')}</button>
+    <button class="item" data-act="pick-file"><div class="av" style="background:var(--acc-l);color:#C25E0F">${ic('up')}</div><div class="bd"><div class="t">2. Tải file đã điền lên</div><div class="s">Nhập nhanh công trình, công việc, đơn giá, đội trưởng, tạm ứng</div></div>${ic('chev', 'chev')}</button>
     <div class="sec-title">Báo cáo</div>
     <button class="item" data-act="report"><div class="av" style="background:#F0E9FB;color:#6B3FB0">${ic('report')}</div><div class="bd"><div class="t">Xuất báo cáo Excel</div><div class="s">Tổng hợp công trình, đội trưởng, chi tiết, tạm ứng</div></div>${ic('chev', 'chev')}</button>
     <div class="sec-title">An toàn dữ liệu</div>
@@ -1055,8 +1055,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const CHANGELOG = [
+  { v: '1.2.1', d: '16/12/2026', notes: ['Chuyển nút tải file mẫu và tải file Excel lên vào mục Thêm cho trang chủ gọn hơn'] },
   { v: '1.2.0', d: '16/12/2026', notes: ['Thùng rác: công trình, công việc, tạm ứng bị xoá được giữ 7 ngày, khôi phục được', 'Nút “Hoàn tác” ngay sau khi xoá', 'Quá 7 ngày tự xoá vĩnh viễn; thùng rác cũng đồng bộ qua Google Drive'] },
   { v: '1.1.1', d: '16/12/2026', notes: ['Cài sẵn mã kết nối Google Drive, không cần dán trên từng máy', 'Thêm trang giới thiệu và chính sách quyền riêng tư'] },
   { v: '1.1.0', d: '16/12/2026', notes: ['Đồng bộ dữ liệu giữa các máy qua Google Drive (tự gộp, không đè mất dữ liệu)', 'Mỗi ngày tự lưu 1 bản sao lưu lên Google Drive', 'Nút “Tải file mẫu” ngay ở trang chủ; nhập Excel có hướng dẫn 2 bước', 'Tự báo khi có phiên bản mới'] },
