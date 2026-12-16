@@ -346,10 +346,10 @@ function vHome() {
         <button data-act="add-tu"><span class="ic c1">${ic('cash')}</span>Nhập tạm ứng</button>
         <button data-act="add-hm"><span class="ic c3">${ic('plus')}</span>Nhập công việc</button>
         <button data-act="add-ct"><span class="ic c2">${ic('build')}</span>Thêm công trình</button>
-        <button data-act="go" data-to="bc"><span class="ic c4">${ic('report')}</span>Báo cáo</button>
+        <button data-act="go" data-to="cp"><span class="ic c1">${ic('wallet')}</span>Nhập chi phí chung</button>
+        <button data-act="go" data-to="hd"><span class="ic c3">${ic('bill')}</span>Nhập hoá đơn</button>
+        <button data-act="go" data-to="bc"><span class="ic c4">${ic('report')}</span>Xem báo cáo</button>
         <button data-act="go" data-to="no"><span class="ic c5">${ic('bell')}</span>Tra công nợ</button>
-        <button data-act="go" data-to="cp"><span class="ic c1">${ic('wallet')}</span>Chi phí chung</button>
-        <button data-act="go" data-to="hd"><span class="ic c3">${ic('bill')}</span>Hoá đơn</button>
         <button data-act="go" data-to="kl"><span class="ic c2">${ic('ruler')}</span>Tra khối lượng</button>
         <button data-act="sync-btn"><span class="ic c2">${ic('cloud')}</span>Đồng bộ Drive</button>
       </div>
@@ -390,7 +390,7 @@ function vCTList() {
   const k = nd(ctQuery);
   const list = DB.ct.filter(c => !k || nd(c.ten).includes(k) || leadersOfCT(c.id).some(n => nd(n).includes(k)));
   app.innerHTML = `${searchBox('qct', ctQuery, 'Tìm công trình…', true)}
-    ${DB.ct.length ? moneyBox(sumAll(), 'Tất cả công trình') : ''}
+    ${DB.ct.length ? moneyBox(sumAll(), 'Tất cả công trình') : ''}${window.chartsCTList ? chartsCTList() : ''}
     <div id="ctlist">${list.map(c => ctItem(c, ctQuery)).join('') || emptyBox('build', 'Chưa có công trình', 'Bấm nút “Thêm công trình” ở góc dưới.')}</div>
     <button class="fab" data-act="add-ct">${ic('plus')} Thêm công trình</button>`;
 }
@@ -407,7 +407,7 @@ function vCT(id) {
     const u = advs.filter(t => sameName(t.doi, n)).reduce((a, t) => a + round(t.tien), 0);
     return { n, giao: g, ung: u, con: g - u };
   });
-  app.innerHTML = `${moneyBox(s, 'Tổng hợp công trình')}
+  app.innerHTML = `${moneyBox(s, 'Tổng hợp công trình')}${window.chartsCT ? chartsCT(id, byDoi, jobs) : ''}
     <div class="btns"><button class="btn ok" data-act="add-tu" data-ct="${id}">${ic('cash')} Tạm ứng</button><button class="btn" data-act="add-hm" data-ct="${id}">${ic('plus')} Công việc</button></div>
     ${byDoi.length ? `<div class="sec-title">Theo đội trưởng</div>${byDoi.map(r => `<a class="item" href="#dt/${encodeURIComponent(r.n)}">${avatar(r.n)}<div class="bd"><div class="t">${esc(r.n)}</div>${mini3(r)}</div></a>`).join('')}` : ''}
     ${c.han ? `<div class="card" style="padding:12px 16px">${ic('bell')} <b>${esc(hanText(c))}</b> ${hanChip(c)}</div>` : ''}
@@ -426,7 +426,7 @@ function vDTList() {
   topbar('Đội trưởng', `${ls.length} người nhận khoán`);
   const k = nd(dtQuery);
   const list = ls.filter(n => !k || nd(n).includes(k)).map(n => ({ n, s: sumDT(n) })).sort((a, b) => b.s.con - a.s.con);
-  app.innerHTML = `${searchBox('qdt', dtQuery, 'Tìm tên đội trưởng…', true)}
+  app.innerHTML = `${window.chartsDTList ? chartsDTList() : ''}${searchBox('qdt', dtQuery, 'Tìm tên đội trưởng…', true)}
     <div id="dtlist">${list.map(r => dtItem(r.n, dtQuery)).join('') || emptyBox('users', 'Chưa có đội trưởng', 'Tên đội trưởng sẽ tự xuất hiện khi bạn giao công việc cho họ.')}</div>`;
 }
 function vDT(name) {
@@ -435,7 +435,7 @@ function vDT(name) {
   if (!s.hm.length && !s.tu.length) { go('dt'); return; }
   topbar(real, `Nhận ${s.byCT.length} công trình`, true);
   const phone = DB.phone[nd(real)];
-  app.innerHTML = `${moneyBox(s, 'Tổng hợp đội trưởng')}
+  app.innerHTML = `${moneyBox(s, 'Tổng hợp đội trưởng')}${window.chartsDT ? chartsDT(s) : ''}
     <div class="btns"><button class="btn ok" data-act="add-tu" data-doi="${esc(real)}">${ic('cash')} Tạm ứng</button>
     ${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')} Gọi</a>` : `<button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('phone')} Thêm SĐT</button>`}</div>
     <div class="sec-title">Theo từng công trình</div>
@@ -456,6 +456,7 @@ function vTU() {
   const tot = list.reduce((s, t) => s + round(t.tien), 0);
   topbar('Tạm ứng', `${DB.tu.length} lần · ${fmtShort(sumAll().ung)}`);
   app.innerHTML = `<div class="seg"><button class="${tuFilter === 'all' ? 'on' : ''}" data-act="tuf" data-v="all">Tất cả</button><button class="${tuFilter === 'month' ? 'on' : ''}" data-act="tuf" data-v="month">Tháng này</button></div>
+    ${window.chartsTU ? chartsTU(list) : ''}
     <div class="card"><div class="stat"><span class="k">${tuFilter === 'month' ? 'Tạm ứng trong tháng' : 'Tổng đã tạm ứng'}</span><span class="v ok">${fmt(tot)}</span></div><div class="stat"><span class="k">Số lần</span><span class="v">${list.length}</span></div></div>
     ${list.map(t => advItem(t)).join('') || emptyBox('cash', 'Chưa có tạm ứng', 'Bấm nút “Nhập tạm ứng” để ghi lần ứng tiền cho đội trưởng.')}
     <button class="fab" data-act="add-tu">${ic('plus')} Nhập tạm ứng</button>`;
@@ -1287,8 +1288,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.9.2';
 const CHANGELOG = [
+  { v: '1.9.2', d: '16/12/2026', notes: ['Trang chủ: đổi vị trí và tên các nút — Nhập chi phí chung, Nhập hoá đơn, Xem báo cáo, Tra công nợ', 'Bật biểu đồ: có biểu đồ ở cả danh sách công trình, trong từng công trình, danh sách đội trưởng, từng đội trưởng, tạm ứng, từng đơn vị hoá đơn, khối lượng'] },
   { v: '1.9.1', d: '16/12/2026', notes: ['Mục Thêm → Cài đặt → “Dùng biểu đồ”: bật thì trang chủ, báo cáo, công nợ, khối lượng, chi phí chung, hoá đơn hiển thị kèm biểu đồ tròn / cột; tắt thì hiển thị như cũ', 'Cài đặt này lưu riêng trên từng máy'] },
   { v: '1.9.0', d: '16/12/2026', notes: ['Thời hạn trả tiền khoán chuyển từ công trình sang từng công việc (Thêm / Sửa công việc)', 'Công nợ khoán tính theo hạn của từng công việc, tạm ứng trừ vào việc có hạn sớm nhất trước', 'Hạn đã đặt ở công trình cũ được tự chuyển xuống các công việc'] },
   { v: '1.8.9', d: '16/12/2026', notes: ['Ô tên công việc có nút ✕ xoá nhanh và mũi tên ▼ gợi ý tên: các công việc đã gộp hiện trước, rồi đến tên đã dùng; gõ chữ để lọc'] },

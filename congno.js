@@ -167,7 +167,7 @@ function vHDUnit(name) {
   if (!real) { go('hd'); return; }
   const u = hdUnit(real);
   topbar(real, `${u.hds.length} hoá đơn`, true);
-  app.innerHTML = `${debtBox('Công nợ đơn vị', u, ['Tổng hoá đơn (sau thuế)', 'Đã chuyển'])}
+  app.innerHTML = `${debtBox('Công nợ đơn vị', u, ['Tổng hoá đơn (sau thuế)', 'Đã chuyển'])}${chartsHDUnit(u)}
     <div class="btns"><button class="btn ok" data-act="add-ck" data-dv="${esc(real)}">${ic('cash')} Tiền đã chuyển</button><button class="btn" data-act="add-hd" data-dv="${esc(real)}">${ic('plus')} Hoá đơn</button></div>
     <div class="sec-title">Hoá đơn <small>${fmt(u.tong)}</small></div>
     ${u.alloc.map(({ r, tra, con }) => `<button class="job" data-act="edit-hd" data-id="${r.id}">
@@ -1170,7 +1170,7 @@ function barChart(title, rows, o = {}) {
   const mx = Math.max(...rows.map(r => Math.max(0, r.da) + Math.max(0, r.con)), 1);
   const [n1, n2] = o.names || ['Đã trả', 'Còn lại'];
   return `<div class="card chart"><h2>${esc(title)}</h2>
-    <div class="lg"><span><i style="background:#14804A"></i>${esc(n1)}</span><span><i style="background:#F28C28"></i>${esc(n2)}</span></div>
+    <div class="lg"><span><i style="background:#14804A"></i>${esc(n1)}</span>${n2 ? `<span><i style="background:#F28C28"></i>${esc(n2)}</span>` : ''}</div>
     ${rows.slice(0, o.max || 12).map(r => { const a = Math.max(0, r.da), c = Math.max(0, r.con);
       const w = x => (x / mx * 100).toFixed(1) + '%';
       const lab = `<div class="bl"><span>${esc(r.l)}</span><b>${fmtShort(a + c)}</b></div>`;
@@ -1215,13 +1215,48 @@ function chartsNo(L) {
 function chartsKL(gs) {
   if (!chartsOn() || !gs.length) return '';
   const top = gs.slice().sort((a, b) => b.tt - a.tt);
-  return barChart('Công việc có thành tiền lớn nhất', top.map(g => ({ l: g.ten, da: g.tt, con: 0 })), { names: ['Thành tiền', ''], max: 10 });
+  const byCt = klCt === 'all' && DB.ct.length > 1 ? donutChart('Giá trị theo công trình', DB.ct.map(c => ({ l: c.ten, v: DB.hm.filter(h => h.ctId === c.id && (!klQuery || nd(h.ten).includes(nd(klQuery)))).reduce((a, h) => a + ttHM(h), 0) })).sort((a, b) => b.v - a.v).slice(0, 7), 'Thành tiền') : '';
+  return byCt + barChart('Công việc có thành tiền lớn nhất', top.map(g => ({ l: g.ten, da: g.tt, con: 0 })), { names: ['Thành tiền', ''], max: 10 });
 }
 function chartsList(kind) {
   if (!chartsOn()) return '';
   const G = sumGroups(), g = G.find(x => x.k === kind); if (!g) return '';
   return kind === 'cp' ? barChart('Chi phí chung theo loại', g.items.map(x => ({ l: x.ten, da: x.da, con: x.con })), { names: ['Đã trả', 'Còn nợ'] })
     : barChart('Hoá đơn theo đơn vị', g.items.map(x => ({ l: x.ten, da: x.da, con: x.con, href: x.h })), { names: ['Đã chuyển', 'Còn nợ'] });
+}
+const NM = ['Đã tạm ứng', 'Còn phải trả'];
+function chartsCTList() {
+  if (!chartsOn() || !DB.ct.length) return '';
+  const rows = DB.ct.map(c => { const x = sumCT(c.id); return { l: c.ten, da: x.ung, con: x.con, href: '#ct/' + c.id }; });
+  return barChart('Các công trình: đã ứng / còn phải trả', rows, { names: NM });
+}
+function chartsCT(id, byDoi, jobs) {
+  if (!chartsOn()) return '';
+  const top = klGroups(jobs).sort((a, b) => b.tt - a.tt);
+  return barChart('Theo đội trưởng', byDoi.map(r => ({ l: r.n, da: r.ung, con: r.con, href: '#dt/' + encodeURIComponent(r.n) })), { names: NM })
+    + donutChart('Cơ cấu giá trị công việc', top.slice(0, 7).map(g => ({ l: g.ten, v: g.tt })), 'Giao khoán');
+}
+function chartsDTList() {
+  if (!chartsOn()) return '';
+  return barChart('Các đội trưởng: đã ứng / còn phải trả', leaders().map(n => { const x = sumDT(n); return { l: n, da: x.ung, con: x.con, href: '#dt/' + encodeURIComponent(n) }; }).sort((a, b) => (b.da + b.con) - (a.da + a.con)), { names: NM });
+}
+function chartsDT(s) {
+  if (!chartsOn()) return '';
+  const top = klGroups(s.hm).sort((a, b) => b.tt - a.tt);
+  return barChart('Theo từng công trình', s.byCT.map(r => ({ l: r.ten, da: r.ung, con: r.con, href: '#ct/' + r.id })), { names: NM })
+    + donutChart('Cơ cấu giá trị công việc', top.slice(0, 7).map(g => ({ l: g.ten, v: g.tt })), 'Nhận khoán');
+}
+function chartsTU(list) {
+  if (!chartsOn() || !list.length) return '';
+  const byD = new Map(), byM = new Map();
+  list.forEach(t => { const k = (t.doi || '').trim(); byD.set(k, (byD.get(k) || 0) + round(t.tien)); const m = (t.ngay || '').slice(0, 7); byM.set(m, (byM.get(m) || 0) + round(t.tien)); });
+  const one = ['Số tiền', ''];
+  return barChart('Tạm ứng theo đội trưởng', [...byD].map(([l, v]) => ({ l, da: v, con: 0, href: '#dt/' + encodeURIComponent(l) })).sort((a, b) => b.da - a.da), { names: one })
+    + barChart('Tạm ứng theo tháng', [...byM].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12).map(([m, v]) => ({ l: m ? m.slice(5) + '/' + m.slice(0, 4) : 'Chưa có ngày', da: v, con: 0 })), { names: one });
+}
+function chartsHDUnit(u) {
+  if (!chartsOn() || !u.alloc.length) return '';
+  return barChart('Từng hoá đơn: đã trả / còn nợ', u.alloc.map(({ r, tra, con }) => ({ l: (r.soHD ? 'HĐ ' + r.soHD : 'Hoá đơn') + ' · ' + fmtDate(r.ngay), da: tra, con })), { names: ['Đã trả', 'Còn nợ'] });
 }
 window.chartsOn = chartsOn; window.setPref = setPref;
 function settingsHTML() {
