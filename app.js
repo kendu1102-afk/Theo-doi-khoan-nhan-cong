@@ -314,7 +314,7 @@ function jobItem(h, opts = {}) {
     <div class="t"><span>${hl(h.ten, opts.q)}</span><span>${fmt(ttHM(h))}</span></div>
     <div class="s">${h.kl ? `<span>${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ</span>` : ''}
     ${opts.showCT ? `<span class="chip b">${esc(ctName(h.ctId))}</span>` : ''}
-    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}</button>${h.gop && h.gop.length ? `<button class="gop-link" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục — bấm xem, sửa từng hạng mục, vị trí</button>` : ''}`;
+    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}${h.gop && h.gop.length ? `<span class="gop-in" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục · bấm xem, sửa chi tiết</span>` : ''}</button>`;
 }
 function advItem(t, opts = {}) {
   const [y, m, d] = (t.ngay || '').split('-');
@@ -1280,8 +1280,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.3';
+const APP_VERSION = '1.8.4';
 const CHANGELOG = [
+  { v: '1.8.4', d: '16/12/2026', notes: ['Dòng “Gộp N hạng mục” thu nhỏ, nằm gọn trong khung công việc'] },
   { v: '1.8.3', d: '16/12/2026', notes: ['Chọn nhiều: dòng khác đơn giá (hoặc khác đội, đơn vị) với dòng chọn đầu tiên được tô đỏ, ghi rõ lý do và báo ngay khi tích; nút Gộp bị khoá cho tới khi bỏ chọn các dòng đó'] },
   { v: '1.8.2', d: '16/12/2026', notes: ['Bấm vào dòng đã gộp để xem chi tiết từng hạng mục, vị trí', 'Sửa ngay trong đó: tên dòng gộp, đơn giá chung, tên, khối lượng, vị trí từng hạng mục — tự cộng lại khối lượng, thành tiền', 'Ở chế độ Chọn nhiều vẫn có nút xem chi tiết dòng gộp'] },
   { v: '1.8.1', d: '16/12/2026', notes: ['Gộp công việc: ô tên chỉ gợi ý phần chữ chung của các dòng (bỏ lý trình), không chung thì để trống cho anh tự gõ'] },

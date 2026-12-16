@@ -435,3 +435,6 @@ body::before{background:
 .job.selj.khac{outline:3px solid #F5A3A3;background:#FFF1F1}
 .job.selj .khac-w{margin-top:6px;font-size:.8rem;font-weight:700;color:#B42318}
 .selbar .sb-w{font-size:.8rem;color:#FFD2D2;font-weight:700;margin:-2px 0 6px}
+
+.job .gop-in{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:3px 10px;border-radius:999px;background:var(--pri-l);color:var(--pri);font-size:.78rem;font-weight:700}
+.job .gop-in svg.i{width:14px;height:14px}
