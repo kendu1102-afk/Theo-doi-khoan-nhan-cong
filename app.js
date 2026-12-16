@@ -263,6 +263,7 @@ function tabbar(p) {
 }
 
 function render() {
+  if (window.migrateHan) migrateHan();
   const { p, arg } = route();
   tabbar(p === 'trash' ? 'more' : ['bc', 'cp', 'hd', 'no', 'kl'].includes(p) ? 'home' : p);
   const fn = { home: vHome, ct: arg ? () => vCT(arg) : vCTList, dt: arg ? () => vDT(arg) : vDTList, tu: vTU, more: vMore, trash: vTrash,
@@ -315,7 +316,7 @@ function jobItem(h, opts = {}) {
     <div class="t"><span>${hl(h.ten, opts.q)}</span><span>${fmt(ttHM(h))}</span></div>
     <div class="s">${h.kl ? `<span>${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ</span>` : ''}
     ${opts.showCT ? `<span class="chip b">${esc(ctName(h.ctId))}</span>` : ''}
-    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}<span class="edit-in" data-act="edit-hm" data-full="1" data-id="${h.id}">${ic('edit')} Sửa</span></div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}${h.gop && h.gop.length ? `<span class="gop-in" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục · xem chi tiết</span>` : ''}</button>`;
+    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')} ${h.han && h.hanKieu ? hanChip(h) : ''}<span class="edit-in" data-act="edit-hm" data-full="1" data-id="${h.id}">${ic('edit')} Sửa</span></div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}${h.gop && h.gop.length ? `<span class="gop-in" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục · xem chi tiết</span>` : ''}</button>`;
 }
 function advItem(t, opts = {}) {
   const [y, m, d] = (t.ngay || '').split('-');
@@ -583,11 +584,10 @@ function updCalc(f) {
 /* --------- Form: công trình --------- */
 function formCT(id) {
   const c = id ? ctById(id) : null;
-  openSheet(c ? 'Sửa công trình' : 'Thêm công trình', fld('ten', 'Tên công trình', c ? c.ten : '', { req: true, ph: 'Ví dụ: Công trình A' }) + fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', c ? c.ghiChu : '', { ph: 'Lý trình, địa điểm…' }) +
-    hanFields(c && c.hanKieu, c && c.han, 'Thời hạn trả tiền khoán cho các đội'),
+  openSheet(c ? 'Sửa công trình' : 'Thêm công trình', fld('ten', 'Tên công trình', c ? c.ten : '', { req: true, ph: 'Ví dụ: Công trình A' }) + fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', c ? c.ghiChu : '', { ph: 'Lý trình, địa điểm…' }),
     d => {
       const ten = d.ten.trim(); if (!ten) return false;
-      const h = readHan(d); if (!h) return false;
+      const h = {};
       const dup = DB.ct.find(x => sameName(x.ten, ten) && x.id !== id);
       if (dup) { toast('Đã có công trình trùng tên này'); return false; }
       if (c) { Object.assign(c, { ten, ghiChu: d.ghiChu }, h); save(); render(); toast('Đã lưu'); }
@@ -612,10 +612,12 @@ function formHM(ctId, id) {
     `<div class="calc"><span>Thành tiền</span><b id="calcOut">${fmt(h ? ttHM(h) : 0)}</b></div>` +
     fld('tt', 'Hoặc nhập thẳng thành tiền <small>(khi không có KL, đơn giá)</small>', h && !h.dg && h.tt ? fmtN(h.tt) : '', { money: true, ph: '0' }) +
     fld('doi', 'Đội trưởng nhận khoán', h ? h.doi : '', { list: 'dlDoi', ph: 'Gõ tên hoặc chọn bên dưới' }) + dlist('dlDoi', leaders()) + picks('doi', leaders()) +
-    fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', h ? h.ghiChu || '' : '', { ph: 'Lý trình, vị trí…' }),
+    fld('ghiChu', 'Ghi chú <small>(không bắt buộc)</small>', h ? h.ghiChu || '' : '', { ph: 'Lý trình, vị trí…' }) +
+    hanFields(h && h.hanKieu, h && h.han, 'Thời hạn trả tiền khoán cho công việc này'),
     d => {
       if (!d.ctId) { toast('Hãy chọn công trình'); return false; }
-      const rec = { ctId: d.ctId, ten: d.ten.trim(), kl: parseNum(d.kl), dv: d.dv.trim(), dg: parseNum(d.dg), tt: parseNum(d.tt), doi: d.doi.trim(), ghiChu: d.ghiChu.trim() };
+      const hn = readHan(d); if (!hn) return false;
+      const rec = { ctId: d.ctId, ten: d.ten.trim(), kl: parseNum(d.kl), dv: d.dv.trim(), dg: parseNum(d.dg), tt: parseNum(d.tt), doi: d.doi.trim(), ghiChu: d.ghiChu.trim(), hanKieu: hn.hanKieu, han: hn.han };
       if (!rec.ten) return false;
       const moved = h && h.ctId !== rec.ctId;
       if (h) Object.assign(h, rec); else DB.hm.push(Object.assign({ id: uid() }, rec));
@@ -1284,8 +1286,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.9';
+const APP_VERSION = '1.9.0';
 const CHANGELOG = [
+  { v: '1.9.0', d: '16/12/2026', notes: ['Thời hạn trả tiền khoán chuyển từ công trình sang từng công việc (Thêm / Sửa công việc)', 'Công nợ khoán tính theo hạn của từng công việc, tạm ứng trừ vào việc có hạn sớm nhất trước', 'Hạn đã đặt ở công trình cũ được tự chuyển xuống các công việc'] },
   { v: '1.8.9', d: '16/12/2026', notes: ['Ô tên công việc có nút ✕ xoá nhanh và mũi tên ▼ gợi ý tên: các công việc đã gộp hiện trước, rồi đến tên đã dùng; gõ chữ để lọc'] },
   { v: '1.8.8', d: '16/12/2026', notes: ['Trong Sửa công việc có nút “Gộp với công việc khác”: chỉ liệt kê các công việc cùng công trình, cùng đơn giá (cùng đơn vị, cùng đội) để tích chọn gộp'] },
   { v: '1.8.7', d: '16/12/2026', notes: ['Nút Back của điện thoại: đang Chọn nhiều thì bấm Back để thoát chọn, bấm tiếp mới về trang trước', 'Đang mở bảng nhập/sửa thì bấm Back để đóng bảng, không thoát trang'] },

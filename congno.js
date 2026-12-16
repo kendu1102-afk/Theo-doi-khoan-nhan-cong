@@ -224,9 +224,18 @@ function debtLines() {
     const names = [];
     [...jobs.map(h => h.doi), ...advs.map(t => t.doi)].forEach(n => { if (n && n.trim() && !names.some(x => sameName(x, n))) names.push(n.trim()); });
     names.forEach(n => {
-      const g = jobs.filter(h => sameName(h.doi, n)).reduce((a, h) => a + ttHM(h), 0);
-      const u = advs.filter(t => sameName(t.doi, n)).reduce((a, t) => a + round(t.tien), 0);
-      if (g - u > 0) out.push({ loai: 'khoan', ai: n, noiDung: c.ten, tien: g - u, han: c.han, hanKieu: c.hanKieu, link: 'ct/' + c.id });
+      // Tạm ứng trừ dần vào các việc có hạn sớm nhất; mỗi nhóm hạn thành một dòng công nợ
+      const mine = jobs.filter(h => sameName(h.doi, n)).sort((a, b) => (a.han || '9999').localeCompare(b.han || '9999'));
+      let left = advs.filter(t => sameName(t.doi, n)).reduce((a, t) => a + round(t.tien), 0);
+      const grp = new Map();
+      mine.forEach(h => {
+        const t = ttHM(h), p = Math.min(t, Math.max(0, left)); left -= p;
+        if (t - p <= 0) return;
+        const k = (h.hanKieu || '') + '|' + (h.han || '');
+        if (!grp.has(k)) grp.set(k, { han: h.han, hanKieu: h.hanKieu, tien: 0, names: [] });
+        const G = grp.get(k); G.tien += t - p; G.names.push(h.ten);
+      });
+      grp.forEach(G => out.push({ loai: 'khoan', ai: n, noiDung: c.ten + (grp.size > 1 ? ` · ${G.names.length} việc` : ''), tien: G.tien, han: G.han, hanKieu: G.hanKieu, link: 'ct/' + c.id }));
     });
   });
   DB.cp.forEach(r => { const con = cpPhai(r) - round(r.daTra); if (con > 0) out.push({ loai: 'cp', ai: r.ten, noiDung: nhomName(r.nhom) + (r.ghiChu ? ' · ' + r.ghiChu : ''), tien: con, han: r.han, hanKieu: r.hanKieu, id: r.id }); });
@@ -1132,3 +1141,15 @@ function enhanceTen(ctId) {
   sync();
 }
 window.enhanceTen = enhanceTen;
+
+/* Hạn trả khoán trước đây đặt ở công trình → chuyển xuống các công việc chưa có hạn (chạy một lần) */
+function migrateHan() {
+  let ch = false;
+  DB.ct.forEach(c => {
+    if (!c.han) return;
+    DB.hm.forEach(h => { if (h.ctId === c.id && !h.han) { h.hanKieu = c.hanKieu; h.han = c.han; ch = true; } });
+    c.han = ''; c.hanKieu = ''; ch = true;
+  });
+  if (ch) save();
+}
+window.migrateHan = migrateHan;
