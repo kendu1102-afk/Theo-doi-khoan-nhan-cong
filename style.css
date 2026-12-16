@@ -236,4 +236,4 @@ svg.spin{animation:spin 1s linear infinite}
 .trash-item .left.urgent{color:var(--bad)}
 .trash-item .t-name{font-weight:800;font-size:1.08rem;word-break:break-word}
 .trash-item .t-money{font-weight:800;color:var(--pri);margin:6px 0 2px}
-@media (max-width:599px){.qa button:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;min-height:72px}}
+@media (max-width:599px){.qa button:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:72px}}
