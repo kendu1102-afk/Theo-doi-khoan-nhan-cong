@@ -363,19 +363,44 @@ function gopIds(ids, ten) {
   DB.hm = DB.hm.filter(h => !drop.has(h.id));
   Object.assign(first, { ten, kl, tt: 0, gop: parts, ghiChu: '' });
   save(); closeSheet(); render();
-  toast(`Đã gộp ${parts.length} hạng mục thành “${ten}” ${fmtKL(kl)} ${first.dv || ''}. Bấm “Xem chi tiết” để xem từng hạng mục.`);
+  toast(`Đã gộp ${parts.length} hạng mục thành “${ten}” ${fmtKL(kl)} ${first.dv || ''}. Bấm vào dòng đó để xem, sửa từng hạng mục.`);
 }
 function gopView(id) {
   const h = DB.hm.find(x => x.id === id); if (!h || !h.gop) return;
-  const sum = h.gop.reduce((a, g) => a + (g.kl && g.dg ? round(g.kl * g.dg) : g.tt), 0);
-  const klSum = Math.round(h.gop.reduce((a, g) => a + g.kl, 0) * 1000) / 1000;
-  openSheet('Chi tiết hạng mục đã gộp', `<div class="note b"><b>${esc(h.ten)}</b> — ${esc(ctName(h.ctId))}<br>Đang tính: ${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ = <b>${fmt(ttHM(h))}</b></div>
-    <div style="overflow:auto;margin-bottom:12px"><table class="pv"><tr><th>Hạng mục / vị trí</th><th class="n">Khối lượng</th><th class="n">Thành tiền</th></tr>
-    ${h.gop.map((g, k) => `<tr><td>${k + 1}. ${esc(g.ten)}${g.ghiChu ? `<br><span class="muted">${esc(g.ghiChu)}</span>` : ''}${g.doi && !sameName(g.doi, h.doi) ? `<br><span class="muted">${esc(g.doi)}</span>` : ''}</td><td class="n">${fmtKL(g.kl)} ${esc(g.dv)}${g.dg && g.dg !== round(h.dg) ? '<br>× ' + fmtN(g.dg) : ''}</td><td class="n">${fmtN(g.kl && g.dg ? g.kl * g.dg : g.tt)}</td></tr>`).join('')}
-    <tr class="ct"><td>Cộng ${h.gop.length} hạng mục</td><td class="n">${fmtKL(klSum)} ${esc(h.dv || '')}</td><td class="n">${fmtN(sum)}</td></tr></table></div>
-    ${Math.abs(klSum - (+h.kl || 0)) > 1e-6 ? `<div class="note">Khối lượng dòng gộp đã được sửa thành ${fmtKL(h.kl)} (khác tổng chi tiết ${fmtKL(klSum)}).</div>` : ''}
-    <button type="button" class="btn block" data-act="edit-hm" data-id="${h.id}">${ic('edit')} Sửa dòng gộp</button>
-    <button type="button" class="btn danger-ghost block" style="margin-top:10px" data-act="gop-tach" data-id="${h.id}">Tách ra như cũ (${h.gop.length} dòng)</button>`, null, { noFocus: true });
+  const dv = esc(h.dv || '');
+  const rows = h.gop.map((g, k) => `<div class="gpart">
+      <div class="gpn">${k + 1}</div>
+      <div class="gpb"><input name="p_ten_${k}" value="${esc(g.ten)}" aria-label="Tên hạng mục ${k + 1}">
+        <div class="gpr"><label>KL<input name="p_kl_${k}" inputmode="decimal" value="${esc(fmtKL(g.kl))}"></label><span class="gdv">${esc(g.dv || h.dv || '')}</span><b class="gtt" data-k="${k}"></b></div>
+        <input name="p_gc_${k}" value="${esc(g.ghiChu || '')}" placeholder="Vị trí / ghi chú (VD: KM295+200)" class="gpgc">
+        ${g.doi && !sameName(g.doi, h.doi) ? `<div class="muted" style="font-size:.8rem">${esc(g.doi)}</div>` : ''}</div></div>`).join('');
+  openSheet('Hạng mục đã gộp', `<div class="note b">${esc(ctName(h.ctId))}${h.doi ? ' · ' + esc(h.doi) : ''}<br><small>Sửa tên, đơn giá, khối lượng rồi bấm Lưu. Khối lượng dòng gộp = tổng các hạng mục.</small></div>
+    ${fld('ten', 'Tên dòng gộp (hiện trong báo cáo)', h.ten)}
+    ${fld('dg', `Đơn giá chung (đ/${dv || 'đv'})`, h.dg ? fmtN(h.dg) : '', { money: true })}
+    <div class="sec-title" style="margin-top:4px">Chi tiết ${h.gop.length} hạng mục / vị trí</div>
+    <div class="gopf">${rows}</div>
+    <div class="calc" id="gopOut"></div>`, (d) => {
+      const ten = (d.ten || '').trim(); if (!ten) { toast('Hãy nhập tên dòng gộp'); return false; }
+      const dg = parseNum(d.dg);
+      h.gop.forEach((g, k) => {
+        g.ten = (d['p_ten_' + k] || '').trim() || g.ten;
+        g.kl = parseNum(d['p_kl_' + k]); g.ghiChu = (d['p_gc_' + k] || '').trim();
+        if (dg) g.dg = dg;
+        g.tt = g.kl && g.dg ? round(g.kl * g.dg) : g.tt;
+      });
+      Object.assign(h, { ten, dg, kl: Math.round(h.gop.reduce((a, g) => a + (+g.kl || 0), 0) * 1000) / 1000, tt: 0, u: Date.now() });
+      save(); render(); toast(`Đã lưu “${ten}”: ${fmtKL(h.kl)} ${h.dv || ''} = ${fmt(ttHM(h))}`);
+    }, { noFocus: true });
+  const f = $('#sheetForm');
+  f.insertAdjacentHTML('beforeend', `<button type="button" class="btn block" style="margin-top:10px" data-act="edit-hm" data-full="1" data-id="${h.id}">${ic('edit')} Đổi đội trưởng, công trình, đơn vị…</button>
+    <button type="button" class="btn danger-ghost block" style="margin-top:10px" data-act="gop-tach" data-id="${h.id}">Tách ra như cũ (${h.gop.length} dòng)</button>`);
+  const calc = () => {
+    const dg = parseNum(f.dg.value); let kl = 0, tt = 0;
+    h.gop.forEach((g, k) => { const q = parseNum(f['p_kl_' + k].value), gdg = dg || g.dg, t = q && gdg ? round(q * gdg) : (q ? 0 : round(g.tt)); kl += q; tt += t;
+      f.querySelector(`.gtt[data-k="${k}"]`).textContent = '= ' + fmt(t); });
+    $('#gopOut').innerHTML = `Cộng: <b>${fmtKL(Math.round(kl * 1000) / 1000)} ${dv}</b> × ${fmtN(dg)} đ = <b>${fmt(tt)}</b>`;
+  };
+  f.addEventListener('input', calc); calc();
 }
 function gopTach(id) {
   const h = DB.hm.find(x => x.id === id); if (!h || !h.gop) return;
@@ -395,7 +420,7 @@ function jobListHTML(id, jobs) {
   if (selCt && selCt !== id) { selCt = null; sel.clear(); }
   if (jobQCt !== id) { jobQ = ''; jobQCt = id; }
   const on = selCt === id, k = nd(jobQ).trim();
-  const item = h => on ? jobItem(h).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`).replace(/<button class="gop-link"[\s\S]*$/, '') : jobItem(h);
+  const item = h => on ? jobItem(h).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`) : jobItem(h);
   return `<div class="jtools">${jobs.length > 5 ? `<div class="search small jq"><span class="s-ico">${ic('search')}</span><input id="qjob" type="search" value="${esc(jobQ)}" placeholder="Lọc công việc, lý trình, đội…" autocomplete="off"></div>` : ''}
       <button class="btn ${on ? 'ok' : 'ghost'} selbtn" data-act="sel-mode" data-ct="${id}">${on ? 'Xong' : ic('check') + ' Chọn nhiều'}</button></div>
     ${on ? `<div class="selhead"><button data-act="sel-all">${ic('check')} Chọn tất cả đang hiện</button><button data-act="sel-none">Bỏ chọn hết</button></div>` : ''}
@@ -994,3 +1019,10 @@ document.addEventListener('click', e => {
   if (b.dataset.act === 'sum-open') sumOpen(b.dataset.k);
   else if (b.dataset.act === 'sum-go') { closeSheet(); location.hash = b.dataset.h; }
 });
+
+/* Bấm vào dòng đã gộp → mở chi tiết (sửa được) thay cho form sửa thường */
+document.addEventListener('click', e => {
+  const b = e.target.closest('.job[data-act="edit-hm"]'); if (!b) return;
+  const h = DB.hm.find(x => x.id === b.dataset.id);
+  if (h && h.gop && h.gop.length) { e.stopPropagation(); e.preventDefault(); gopView(h.id); }
+}, true);

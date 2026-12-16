@@ -314,7 +314,7 @@ function jobItem(h, opts = {}) {
     <div class="t"><span>${hl(h.ten, opts.q)}</span><span>${fmt(ttHM(h))}</span></div>
     <div class="s">${h.kl ? `<span>${fmtKL(h.kl)} ${esc(h.dv || '')} × ${fmtN(h.dg)} đ</span>` : ''}
     ${opts.showCT ? `<span class="chip b">${esc(ctName(h.ctId))}</span>` : ''}
-    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}</button>${h.gop && h.gop.length ? `<button class="gop-link" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục — bấm xem chi tiết từng hạng mục, vị trí</button>` : ''}`;
+    ${h.doi && !opts.hideDoi ? `<span class="chip">${ic('users')} ${hl(h.doi, opts.q)}</span>` : (!h.doi ? '<span class="chip" style="background:#FDECEC;color:#B42318">Chưa giao đội</span>' : '')}</div>${h.ghiChu ? `<div class="s muted" style="font-size:.82rem;margin-top:4px">${esc(h.ghiChu)}</div>` : ''}</button>${h.gop && h.gop.length ? `<button class="gop-link" data-act="gop-xem" data-id="${h.id}">${ic('merge')} Gộp ${h.gop.length} hạng mục — bấm xem, sửa từng hạng mục, vị trí</button>` : ''}`;
 }
 function advItem(t, opts = {}) {
   const [y, m, d] = (t.ngay || '').split('-');
@@ -572,6 +572,7 @@ document.addEventListener('input', e => {
 });
 function liveList(id, fn) { const el = document.getElementById(id); if (el) el.innerHTML = fn(); }
 function updCalc(f) {
+  if (!f.kl || !f.dg) return;
   const kl = parseNum(f.kl.value), dg = parseNum(f.dg.value);
   const out = f.querySelector('#calcOut');
   if (out) out.textContent = fmt(kl && dg ? kl * dg : parseNum(f.tt ? f.tt.value : 0));
@@ -1279,8 +1280,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.2';
 const CHANGELOG = [
+  { v: '1.8.2', d: '16/12/2026', notes: ['Bấm vào dòng đã gộp để xem chi tiết từng hạng mục, vị trí', 'Sửa ngay trong đó: tên dòng gộp, đơn giá chung, tên, khối lượng, vị trí từng hạng mục — tự cộng lại khối lượng, thành tiền', 'Ở chế độ Chọn nhiều vẫn có nút xem chi tiết dòng gộp'] },
   { v: '1.8.1', d: '16/12/2026', notes: ['Gộp công việc: ô tên chỉ gợi ý phần chữ chung của các dòng (bỏ lý trình), không chung thì để trống cho anh tự gõ'] },
   { v: '1.8.0', d: '16/12/2026', notes: ['Trang chủ: nút hỏi giọng nói thu gọn', 'Tổng hợp toàn công ty gồm Tổng chi phí (nhân công khoán, chi phí chung, lương, hoá đơn), Đã trả / tạm ứng, Còn phải trả', 'Bấm từng dòng tổng để xem chi tiết từng khoản theo công trình, loại chi phí, người nhận, đơn vị hoá đơn'] },
   { v: '1.7.1', d: '16/12/2026', notes: ['Trang công trình: nút “Chọn nhiều” để tích chọn nhiều công việc một lúc rồi chuyển sang công trình khác, gộp hoặc xoá', 'Ô lọc nhanh công việc trong công trình (gõ lý trình như KM297, tên đội…) và nút chọn tất cả đang hiện'] },
