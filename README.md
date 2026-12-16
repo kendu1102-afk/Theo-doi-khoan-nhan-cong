@@ -38,6 +38,10 @@ Khi phát hành bản mới: tăng `APP_VERSION` và thêm `CHANGELOG` trong `ap
 ## Mẫu file Excel
 Bấm **Tải file mẫu** trong phần mềm (file `mau/Mau_giao_khoan.xlsx`, có kẻ khung, tô màu dòng công trình, công thức Thành tiền). Sửa mẫu: chỉnh `tools/tao_file_mau.py` rồi chạy `python3 tools/tao_file_mau.py`.
 
+**Ký hiệu công trình:** cột STT ghi số La Mã (I, II, III…) là dòng tên công trình; các dòng 1, 2, 3… bên dưới là công việc của công trình đó. Một file chứa được nhiều công trình.
+
+**Sửa bằng file báo cáo:** Xuất báo cáo Excel → sửa ở sheet *Chi tiet giao khoan* / *Tam ung* → nhập lại file đó. Phần mềm dựa vào cột Mã (ẩn) để cập nhật đúng dòng: dòng sửa được cập nhật, dòng thêm được thêm mới, dòng xoá trong file chuyển vào thùng rác (chỉ với công trình có trong file). Sheet *TH cong trinh*, *TH doi truong* là công thức tự tính, chỉ để xem. Thư viện Excel: xlsx-js-style (Apache-2.0, `lib/xlsx-style-LICENSE.txt`).
+
 Sheet giao khoán, dòng tiêu đề: `Hạng mục | Khối lượng | Đơn vị | Đơn giá | Thành tiền | Đội trưởng`.
 - Dòng chỉ có tên, ví dụ `Công trình A`, là **tên công trình**; các dòng phía dưới là công việc của công trình đó.
 - Có thể dùng thêm cột `Công trình` thay cho cách chia nhóm trên.
