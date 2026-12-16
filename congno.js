@@ -256,15 +256,18 @@ function homeDebt() {
     <div class="stat"><span class="k"><b>Tổng cộng</b></span><span class="v bad">${fmt(tot)}</span></div>
     ${soon ? `<div class="note" style="margin:10px 0 0">${ic('bell')} Đến hạn trong 7 ngày tới (kể cả quá hạn): <b>${fmt(soon)}</b> — bấm để xem</div>` : ''}</a>`;
 }
-let noDays = 30, noNoHan = true, noLoai = 'all', noQuery = '';
+let noDays = 30, noNoHan = true, noLoai = 'all', noQuery = '', noFilOpen = false;
 function vNo() {
   topbar('Tra cứu công nợ', 'Các khoản cần phải trả', true);
-  app.innerHTML = `<div class="card">
+  const LB = { all: 'Tất cả', khoan: 'Khoán', cp: 'Chi phí', hd: 'Hoá đơn' };
+  app.innerHTML = `<details class="nofil" ${noFilOpen ? 'open' : ''}><summary>Bộ lọc: trong <b>${noDays} ngày</b> tới · ${LB[noLoai]}${noNoHan ? ' · gồm chưa đặt hạn' : ''}</summary>
+    <div class="card">
       <div class="fld" style="margin-bottom:8px"><label for="noDays">Cần trả trong bao nhiêu ngày tới?</label>
       <input id="noDays" type="number" inputmode="numeric" min="0" value="${noDays}" placeholder="Số ngày"></div>
       <div class="picks" style="margin:0 0 10px">${[7, 15, 30, 60, 90].map(n => `<button type="button" data-act="no-days" data-v="${n}" class="${n === noDays ? 'on' : ''}">${n} ngày</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="noNoHan" ${noNoHan ? 'checked' : ''}> Gồm cả khoản chưa đặt hạn trả</label></div>
     <div class="seg seg4">${[['all', 'Tất cả'], ['khoan', 'Khoán'], ['cp', 'Chi phí'], ['hd', 'Hoá đơn']].map(([k, l]) => `<button class="${noLoai === k ? 'on' : ''}" data-act="no-loai" data-v="${k}">${l}</button>`).join('')}</div>
+    </details>
     ${searchBox('qno', noQuery, 'Tìm người, đơn vị, công trình…', true)}
     <div id="nores">${noResults()}</div>`;
 }
@@ -279,17 +282,31 @@ function noResults() {
   const by = t => L.filter(x => x.loai === t).reduce((a, x) => a + x.tien, 0);
   const over = L.filter(x => x.hanKieu === 'truoc' && x.han && daysTo(x.han) < 0).reduce((a, x) => a + x.tien, 0);
   const lim2 = new Date(Date.parse(todayISO()) + lim * DAY_MS).toISOString().slice(0, 10);
-  return chartsNo(L) + `<div class="card hero"><h2>Tổng công nợ cần trả đến ${fmtDate(lim2)}</h2><div class="big">${fmt(tot)}</div>
-      <div class="meta">${groups.length} người / đơn vị · ${L.length} khoản${over ? ` · <b>quá hạn ${fmt(over)}</b>` : ''}</div>
-      ${noLoai === 'all' ? `<div class="row3" style="grid-template-columns:1fr 1fr 1fr"><div class="pill"><div class="lbl">Khoán</div><div class="v">${fmtShort(by('khoan'))}</div></div><div class="pill"><div class="lbl">Chi phí</div><div class="v">${fmtShort(by('cp'))}</div></div><div class="pill"><div class="lbl">Hoá đơn</div><div class="v">${fmtShort(by('hd'))}</div></div></div>` : ''}</div>
-    ${groups.map(g => `<div class="card debt">
-      <div class="t-top"><span class="chip ${g.loai === 'khoan' ? '' : g.loai === 'cp' ? 'g' : 'b'}">${LOAI[g.loai]}</span><b class="dm">${fmt(g.tien)}</b></div>
-      <div class="t-name">${hl(g.ai, noQuery)}</div>
-      ${g.lines.sort((a, b) => (a.han || '9').localeCompare(b.han || '9')).map(x => `<${x.link ? `a href="#${esc(x.link)}"` : `button type="button" data-act="edit-cp" data-id="${x.id}"`} class="dl">
-        <span class="dn">${hl(x.noiDung, noQuery)}<small>${x.han ? esc(hanText(x)) + ' ' + hanChip(x) : 'Chưa đặt hạn trả'}</small></span><b>${fmt(x.tien)}</b></${x.link ? 'a' : 'button'}>`).join('')}</div>`).join('')
-      || emptyBox('bell', 'Không có khoản nào', `Không có công nợ cần trả trong ${lim} ngày tới${noNoHan ? '' : ' (chưa tính các khoản chưa đặt hạn)'}.`)}
+  return `<div class="notot"><div><small>Tổng cần trả đến ${fmtDate(lim2)}</small><b>${fmt(tot)}</b></div><span>${L.length} khoản${over ? ` · <em>quá hạn ${fmtShort(over)}</em>` : ''}</span></div>
+    ${dateGroups(L) || emptyBox('bell', 'Không có khoản nào', `Không có công nợ cần trả trong ${lim} ngày tới${noNoHan ? '' : ' (chưa tính các khoản chưa đặt hạn)'}.`)}
+    ${chartsNo(L)}
     <div class="hint muted center" style="margin-bottom:12px">Đặt thời hạn trả: khoán ở “Sửa” từng công việc; chi phí, hoá đơn ở từng khoản.</div>`;
 }
+/* Danh sách các ngày đến hạn: bấm vào một ngày để xem các khoản phải trả của ngày đó */
+let noOpen = new Set();
+function dateGroups(L) {
+  if (!L.length) return '';
+  const m = new Map();
+  L.forEach(x => { const k = x.han || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+  const keys = [...m.keys()].sort((a, b) => (a || '9999').localeCompare(b || '9999'));
+  const WD = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+  return `<div class="sec-title">Các ngày đến hạn trả <small>bấm vào ngày để xem khoản phải trả</small></div>` + keys.map(k => {
+    const ls = m.get(k).sort((a, b) => b.tien - a.tien), tien = ls.reduce((a, x) => a + x.tien, 0);
+    const ref = ls.find(x => x.hanKieu) || ls[0];
+    const dt = k ? `<b>${fmtDate(k)}</b><small>${WD[new Date(k + 'T00:00:00').getDay()]}</small>` : `<b>Chưa đặt hạn</b><small>chưa có ngày trả</small>`;
+    const stt = k ? hanChip({ han: k, hanKieu: ref.hanKieu || 'truoc' }) : '';
+    return `<details class="nd" data-k="${esc(k || 'none')}" ${noOpen.has(k || 'none') || noQuery ? 'open' : ''}><summary><span class="nd-d">${dt}</span><span class="nd-m">${stt}<small>${ls.length} khoản</small></span><span class="nd-t">${fmtShort(tien)}</span></summary>
+      <div class="nd-b">${ls.map(x => `<${x.link ? `a href="#${esc(x.link)}"` : `button type="button" data-act="edit-cp" data-id="${x.id}"`} class="dl">
+        <span class="dn">${hl(x.ai, noQuery)}<small><span class="chip ${x.loai === 'khoan' ? '' : x.loai === 'cp' ? 'g' : 'b'}">${LOAI[x.loai]}</span> ${hl(x.noiDung, noQuery)}${x.han ? ' · ' + esc(hanText(x)) : ''}</small></span><b>${fmt(x.tien)}</b></${x.link ? 'a' : 'button'}>`).join('')}
+        <div class="nd-tot">Cộng ngày này: <b>${fmt(tien)}</b></div></div></details>`;
+  }).join('');
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('nd')) { if (d.open) noOpen.add(d.dataset.k); else noOpen.delete(d.dataset.k); } }, true);
 
 /* ================== TỔNG KHỐI LƯỢNG ================== */
 function klGroups(jobs) {
@@ -1383,3 +1400,5 @@ function seeResults(id) {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && RES_OF[e.target.id]) { e.preventDefault(); seeResults(e.target.id); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="see-res"]'); if (b) seeResults(b.dataset.for); });
+
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('nofil')) noFilOpen = e.target.open; }, true);

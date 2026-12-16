@@ -255,7 +255,7 @@ function topbar(title, sub, back) {
   const cloud = `<button class="tb-btn" id="syncChip" data-act="sync-btn" aria-label="Đồng bộ Google Drive">${window.syncChipHTML ? syncChipHTML() : ic('cloud')}</button>`;
   $('#topbar').innerHTML = back
     ? `<button class="tb-btn" data-act="back" aria-label="Quay lại">${ic('back')} </button><h1>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`
-    : `<div class="logo">CP</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`;
+    : `<div class="logo">CP</div><h1>${esc(title)}<span class="sub">${esc(sub || '')}</span></h1>${cloud}${route().p === 'home' ? '' : `<button class="tb-btn" data-act="voice" aria-label="Hỏi bằng giọng nói">${ic('mic')}</button>`}`;
 }
 function tabbar(p) {
   const tabs = [['home', 'home', 'Trang chủ'], ['ct', 'build', 'Công trình'], ['dt', 'users', 'Đội trưởng'], ['tu', 'cash', 'Tạm ứng'], ['more', 'more', 'Thêm']];
@@ -1287,8 +1287,10 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.9.5';
+const APP_VERSION = '1.9.7';
 const CHANGELOG = [
+  { v: '1.9.7', d: '16/12/2026', notes: ['Trang chủ: bỏ nút micro trên cùng (đã có thanh “Hỏi bằng giọng nói” bên dưới)'] },
+  { v: '1.9.6', d: '16/12/2026', notes: ['Tra công nợ: đầu trang hiện các ngày đến hạn trả, bấm vào từng ngày mới xổ ra các khoản phải trả; bộ lọc thu gọn'] },
   { v: '1.9.5', d: '16/12/2026', notes: ['Chọn kiểu biểu đồ ngay trong Thêm → Cài đặt: thanh ngang, cột đứng, tròn, vành khuyên, đường, vùng, treemap, thác nước, mạng nhện (radar), Pareto — có xem trước'] },
   { v: '1.9.4', d: '16/12/2026', notes: ['Ô tìm kiếm: bấm phím Tìm trên bàn phím sẽ đóng bàn phím và cuộn tới kết quả', 'Báo cáo: khi tìm kiếm ẩn biểu đồ, có nút “Tìm thấy N dòng — bấm để xem”'] },
   { v: '1.9.3', d: '16/12/2026', notes: ['Đổi tên phần mềm thành “Theo dõi chi phí công trình”'] },
