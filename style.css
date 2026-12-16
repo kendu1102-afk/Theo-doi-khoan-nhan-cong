@@ -226,3 +226,13 @@ svg.spin{animation:spin 1s linear infinite}
 .qa{grid-template-columns:1fr 1fr}
 @media (min-width:600px){.qa{grid-template-columns:repeat(3,1fr)}}
 .topbar .tb-btn{min-width:46px;padding:0 8px}
+
+/* Thùng rác */
+.toast{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
+.toast[hidden]{display:none !important}
+.toast-undo{border:0;background:var(--acc);color:#fff;font-weight:800;border-radius:10px;min-height:44px;padding:0 14px;font-size:.95rem}
+.trash-item .t-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.trash-item .left{font-size:.82rem;font-weight:700;color:var(--ink-2)}
+.trash-item .left.urgent{color:var(--bad)}
+.trash-item .t-name{font-weight:800;font-size:1.08rem;word-break:break-word}
+.trash-item .t-money{font-weight:800;color:var(--pri);margin:6px 0 2px}

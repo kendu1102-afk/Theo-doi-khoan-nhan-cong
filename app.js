@@ -43,7 +43,55 @@ function save() {
   if (window.onDataSaved) window.onDataSaved();
 }
 // Bộ dữ liệu trống nhưng giữ lại sổ xoá (để máy khác cũng xoá theo khi đồng bộ)
-const freshDB = (extra = {}) => Object.assign({ ct: [], hm: [], tu: [], phone: {}, del: DB.del || {}, phoneU: DB.phoneU || {} }, extra);
+const freshDB = (extra = {}) => Object.assign({ ct: [], hm: [], tu: [], phone: {}, del: DB.del || {}, phoneU: DB.phoneU || {}, trash: DB.trash || [], trashDel: DB.trashDel || {} }, extra);
+
+/* ================== THÙNG RÁC (giữ 7 ngày) ================== */
+const TRASH_DAYS = 7, DAY_MS = 86400000;
+const clone = o => JSON.parse(JSON.stringify(o));
+function trashAdd(kind, rec, kids) {
+  DB.trash = (DB.trash || []).filter(t => t.id !== rec.id);
+  if (DB.trashDel) delete DB.trashDel[rec.id];
+  DB.trash.push({ id: rec.id, kind, rec: clone(rec), kids: kids ? clone(kids) : null, at: Date.now() });
+}
+function trashCT(id) {
+  const c = ctById(id); if (!c) return;
+  trashAdd('ct', c, { hm: DB.hm.filter(h => h.ctId === id), tu: DB.tu.filter(t => t.ctId === id) });
+  DB.ct = DB.ct.filter(x => x.id !== id); DB.hm = DB.hm.filter(h => h.ctId !== id); DB.tu = DB.tu.filter(t => t.ctId !== id);
+}
+function trashOne(kind, id) {
+  const r = DB[kind].find(x => x.id === id); if (!r) return;
+  trashAdd(kind, r); DB[kind] = DB[kind].filter(x => x.id !== id);
+}
+function trashAll() {
+  DB.ct.slice().forEach(c => trashCT(c.id));
+  DB.hm.slice().forEach(h => trashOne('hm', h.id)); DB.tu.slice().forEach(t => trashOne('tu', t.id));
+}
+function purgeTrash() {
+  const lim = Date.now() - TRASH_DAYS * DAY_MS, n = (DB.trash || []).length;
+  DB.trash = (DB.trash || []).filter(t => t.at > lim);
+  return n !== DB.trash.length;
+}
+function trashForget(id) { DB.trash = (DB.trash || []).filter(t => t.id !== id); DB.trashDel = DB.trashDel || {}; DB.trashDel[id] = Date.now(); }
+function restoreTrash(id) {
+  const t = (DB.trash || []).find(x => x.id === id); if (!t) return false;
+  let note = '';
+  if (t.kind !== 'ct' && !ctById(t.rec.ctId)) {
+    const p = DB.trash.find(x => x.kind === 'ct' && x.id === t.rec.ctId);
+    if (!p) { toast('Công trình của mục này đã bị xoá vĩnh viễn, không khôi phục được'); return false; }
+    // Khôi phục công trình chứa mục này; các mục khác của công trình đó vẫn nằm trong thùng rác
+    DB.ct.push(p.rec); trashForget(p.id);
+    ['hm', 'tu'].forEach(k => ((p.kids || {})[k] || []).forEach(r => { if (r.id !== t.id && !DB.trash.some(x => x.id === r.id)) DB.trash.push({ id: r.id, kind: k, rec: r, kids: null, at: p.at }); }));
+    note = ` (khôi phục kèm công trình “${p.rec.ten}”)`;
+  }
+  const put = (k, r) => { if (!DB[k].some(x => x.id === r.id)) DB[k].push(r); };
+  put(t.kind, t.rec);
+  if (t.kind === 'ct') ['hm', 'tu'].forEach(k => ((t.kids || {})[k] || []).forEach(r => put(k, r)));
+  trashForget(id);
+  save();
+  toast('Đã khôi phục' + note);
+  return true;
+}
+function trashCtName(ctId) { const c = ctById(ctId); if (c) return c.ten; const t = (DB.trash || []).find(x => x.id === ctId); return t ? t.rec.ten + ' (đã xoá)' : '(Công trình đã xoá)'; }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const round = n => Math.round((+n || 0));
 
@@ -190,8 +238,8 @@ function tabbar(p) {
 
 function render() {
   const { p, arg } = route();
-  tabbar(p);
-  const fn = { home: vHome, ct: arg ? () => vCT(arg) : vCTList, dt: arg ? () => vDT(arg) : vDTList, tu: vTU, more: vMore }[p] || vHome;
+  tabbar(p === 'trash' ? 'more' : p);
+  const fn = { home: vHome, ct: arg ? () => vCT(arg) : vCTList, dt: arg ? () => vDT(arg) : vDTList, tu: vTU, more: vMore, trash: vTrash }[p] || vHome;
   fn();
 }
 
@@ -380,6 +428,32 @@ function vTU() {
     <button class="fab" data-act="add-tu">${ic('plus')} Nhập tạm ứng</button>`;
 }
 
+/* ================== THÙNG RÁC ================== */
+function vTrash() {
+  if (purgeTrash()) persist();
+  const list = (DB.trash || []).slice().sort((a, b) => b.at - a.at);
+  topbar('Thùng rác', `${list.length} mục · tự xoá sau ${TRASH_DAYS} ngày`, true);
+  const kindName = { ct: 'Công trình', hm: 'Công việc', tu: 'Tạm ứng' };
+  const row = t => {
+    const r = t.rec, left = Math.max(1, Math.ceil((t.at + TRASH_DAYS * DAY_MS - Date.now()) / DAY_MS));
+    let title, sub, money;
+    if (t.kind === 'ct') {
+      const hm = (t.kids || {}).hm || [], tu = (t.kids || {}).tu || [];
+      title = r.ten; sub = `${hm.length} công việc · ${tu.length} lần tạm ứng`; money = hm.reduce((a, h) => a + ttHM(h), 0);
+    } else if (t.kind === 'hm') { title = r.ten; sub = `${trashCtName(r.ctId)}${r.doi ? ' · ' + r.doi : ''}`; money = ttHM(r); }
+    else { title = `${r.doi} — ${fmtDate(r.ngay)}`; sub = trashCtName(r.ctId) + (r.ghiChu ? ' · ' + r.ghiChu : ''); money = r.tien; }
+    return `<div class="card trash-item">
+      <div class="t-top"><span class="chip ${t.kind === 'ct' ? 'b' : t.kind === 'tu' ? 'g' : ''}">${kindName[t.kind]}</span><span class="left ${left <= 2 ? 'urgent' : ''}">Còn ${left} ngày</span></div>
+      <div class="t-name">${esc(title)}</div><div class="muted">${esc(sub)}</div>
+      <div class="t-money">${fmt(money)}</div>
+      <div class="muted" style="font-size:.8rem">Xoá lúc ${new Date(t.at).toLocaleString('vi-VN')}</div>
+      <div class="btns" style="margin-bottom:0"><button class="btn ok" data-act="trash-restore" data-id="${esc(t.id)}">${ic('back')} Khôi phục</button><button class="btn danger-ghost" data-act="trash-kill" data-id="${esc(t.id)}">Xoá hẳn</button></div></div>`;
+  };
+  app.innerHTML = `<div class="note b">${ic('info')} Mục đã xoá được giữ <b>${TRASH_DAYS} ngày</b>. Bấm <b>Khôi phục</b> để lấy lại. Quá ${TRASH_DAYS} ngày sẽ tự xoá vĩnh viễn.</div>
+    ${list.map(row).join('') || emptyBox('trash', 'Thùng rác trống', 'Chưa có mục nào bị xoá.')}
+    ${list.length ? `<div class="btns one"><button class="btn danger-ghost" data-act="trash-empty">${ic('trash')} Dọn sạch thùng rác</button></div>` : ''}`;
+}
+
 /* ================== THÊM / CÀI ĐẶT ================== */
 function vMore() {
   topbar('Dữ liệu & tiện ích', DB.updated ? 'Cập nhật ' + new Date(DB.updated).toLocaleString('vi-VN') : '');
@@ -395,7 +469,8 @@ function vMore() {
     <div class="note b">${ic('shield')} Dữ liệu lưu trên điện thoại này. Nếu chưa bật đồng bộ Google Drive, nên <b>sao lưu</b> mỗi tuần và gửi file qua Zalo/Email để cất giữ.</div>
     <button class="item" data-act="backup"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('down')}</div><div class="bd"><div class="t">Sao lưu dữ liệu</div><div class="s">Tải về 1 file .json</div></div>${ic('chev', 'chev')}</button>
     <button class="item" data-act="restore"><div class="av" style="background:var(--pri-l);color:var(--pri)">${ic('up')}</div><div class="bd"><div class="t">Khôi phục từ bản sao lưu</div><div class="s">Chọn file .json đã sao lưu</div></div>${ic('chev', 'chev')}</button>
-    <button class="item" data-act="wipe"><div class="av" style="background:var(--bad-l);color:var(--bad)">${ic('trash')}</div><div class="bd"><div class="t" style="color:var(--bad)">Xoá toàn bộ dữ liệu</div><div class="s">Cẩn thận: không lấy lại được nếu chưa sao lưu</div></div></button>
+    <a class="item" href="#trash"><div class="av" style="background:#FFF3E6;color:#B45309">${ic('trash')}</div><div class="bd"><div class="t">Thùng rác${(DB.trash || []).length ? ` (${DB.trash.length})` : ''}</div><div class="s">Mục đã xoá được giữ ${TRASH_DAYS} ngày, có thể khôi phục</div></div>${ic('chev', 'chev')}</a>
+    <button class="item" data-act="wipe"><div class="av" style="background:var(--bad-l);color:var(--bad)">${ic('trash')}</div><div class="bd"><div class="t" style="color:var(--bad)">Xoá toàn bộ dữ liệu</div><div class="s">Chuyển hết vào thùng rác, khôi phục được trong ${TRASH_DAYS} ngày</div></div></button>
     <div class="sec-title">Hướng dẫn nhanh</div>
     <div class="card" style="font-size:.95rem">
       <p style="margin-top:0"><b>1. Cài lên màn hình chính:</b> mở bằng Chrome (Android) hoặc Safari (iPhone) → bấm menu ⋮ hoặc nút Chia sẻ → “Thêm vào màn hình chính”.</p>
@@ -569,20 +644,22 @@ document.addEventListener('click', e => {
     case 'edit-ct': formCT(id); break;
     case 'del-ct': {
       const c = ctById(id), s = sumCT(id);
-      if (confirm(`Xoá "${c.ten}"?\nSẽ xoá luôn ${DB.hm.filter(h => h.ctId === id).length} công việc và ${DB.tu.filter(t => t.ctId === id).length} lần tạm ứng (${fmt(s.ung)}).`)) {
-        DB.ct = DB.ct.filter(x => x.id !== id); DB.hm = DB.hm.filter(h => h.ctId !== id); DB.tu = DB.tu.filter(t => t.ctId !== id);
-        save(); toast('Đã xoá công trình'); go('ct');
+      if (confirm(`Chuyển "${c.ten}" vào thùng rác?\nKèm ${DB.hm.filter(h => h.ctId === id).length} công việc và ${DB.tu.filter(t => t.ctId === id).length} lần tạm ứng (${fmt(s.ung)}).\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) {
+        trashCT(id); save(); toast('Đã chuyển công trình vào thùng rác', id); go('ct');
       }
       break;
     }
     case 'add-hm': formHM(b.dataset.ct); break;
     case 'edit-hm': formHM(null, id); break;
-    case 'del-hm': if (confirm('Xoá công việc này?')) { DB.hm = DB.hm.filter(h => h.id !== id); save(); closeSheet(); render(); toast('Đã xoá'); } break;
+    case 'del-hm': if (confirm(`Chuyển công việc này vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashOne('hm', id); save(); closeSheet(); render(); toast('Đã chuyển vào thùng rác', id); } break;
     case 'add-tu':
       if (!DB.ct.length) { toast('Hãy thêm công trình trước'); formCT(); break; }
       formTU({ ct: b.dataset.ct, doi: b.dataset.doi }); break;
     case 'edit-tu': formTU({}, id); break;
-    case 'del-tu': if (confirm('Xoá lần tạm ứng này?')) { DB.tu = DB.tu.filter(t => t.id !== id); save(); closeSheet(); render(); toast('Đã xoá'); } break;
+    case 'del-tu': if (confirm(`Chuyển lần tạm ứng này vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashOne('tu', id); save(); closeSheet(); render(); toast('Đã chuyển vào thùng rác', id); } break;
+    case 'trash-restore': if (restoreTrash(id)) { $('#toast').hidden = true; render(); } break;
+    case 'trash-kill': if (confirm('Xoá vĩnh viễn mục này? Không thể lấy lại.')) { trashForget(id); persist(); window.onDataSaved && onDataSaved(); render(); toast('Đã xoá vĩnh viễn'); } break;
+    case 'trash-empty': if (confirm(`Xoá vĩnh viễn toàn bộ ${(DB.trash || []).length} mục trong thùng rác? Không thể lấy lại.`)) { (DB.trash || []).slice().forEach(t => trashForget(t.id)); persist(); window.onDataSaved && onDataSaved(); render(); toast('Đã dọn sạch thùng rác'); } break;
     case 'edit-dt': formDT(b.dataset.name); break;
     case 'pick': {
       const wrap = b.closest('.picks'); const inp = wrap.parentElement.querySelector(`[name="${wrap.dataset.target}"]`);
@@ -600,7 +677,7 @@ document.addEventListener('click', e => {
     case 'backup': backup(); break;
     case 'restore': $('#fileBackup').value = ''; $('#fileBackup').click(); break;
     case 'wipe':
-      if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này?') && confirm('Chắc chắn chưa? Hãy sao lưu trước nếu cần.')) { DB = freshDB(); save(); toast('Đã xoá toàn bộ'); go('home'); render(); }
+      if (confirm(`Chuyển TOÀN BỘ dữ liệu vào thùng rác?\nCó thể khôi phục trong ${TRASH_DAYS} ngày.`)) { trashAll(); save(); toast('Đã chuyển toàn bộ vào thùng rác'); go('home'); render(); }
       break;
     case 'demo': loadDemo(); break;
     case 'do-import': applyImport(b.dataset.mode); break;
@@ -615,9 +692,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#voice').hidden) closeVoice(); else closeSheet(); }
 });
 
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2800);
+function toast(msg, undoId) {
+  const t = $('#toast');
+  t.innerHTML = esc(msg) + (undoId ? ` <button class="toast-undo" data-act="trash-restore" data-id="${esc(undoId)}">Hoàn tác</button>` : '');
+  t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, undoId ? 7000 : 2800);
 }
 
 /* ================== EXCEL ================== */
@@ -729,7 +808,7 @@ function showImportPreview(res, fname) {
 }
 function applyImport(mode) {
   const res = pendingImport; if (!res) return;
-  if (mode === 'replace') { if (!confirm('Xoá hết dữ liệu cũ và thay bằng file này?')) return; DB = freshDB({ phone: DB.phone || {} }); }
+  if (mode === 'replace') { if (!confirm(`Chuyển dữ liệu cũ vào thùng rác (giữ ${TRASH_DAYS} ngày) và thay bằng file này?`)) return; trashAll(); }
   const idOf = name => {
     let c = DB.ct.find(x => sameName(x.ten, name));
     if (!c) { c = { id: uid(), ten: name, ghiChu: '' }; DB.ct.push(c); }
@@ -976,8 +1055,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const CHANGELOG = [
+  { v: '1.2.0', d: '16/12/2026', notes: ['Thùng rác: công trình, công việc, tạm ứng bị xoá được giữ 7 ngày, khôi phục được', 'Nút “Hoàn tác” ngay sau khi xoá', 'Quá 7 ngày tự xoá vĩnh viễn; thùng rác cũng đồng bộ qua Google Drive'] },
   { v: '1.1.0', d: '16/12/2026', notes: ['Đồng bộ dữ liệu giữa các máy qua Google Drive (tự gộp, không đè mất dữ liệu)', 'Mỗi ngày tự lưu 1 bản sao lưu lên Google Drive', 'Nút “Tải file mẫu” ngay ở trang chủ; nhập Excel có hướng dẫn 2 bước', 'Tự báo khi có phiên bản mới'] },
   { v: '1.0.0', d: '16/12/2026', notes: ['Phiên bản đầu tiên: công trình, đội trưởng, tạm ứng, nhập/xuất Excel, hỏi bằng giọng nói'] },
 ];
@@ -1023,6 +1103,7 @@ async function doUpdate() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 
 /* ================== KHỞI ĐỘNG ================== */
+if (purgeTrash()) persist();
 render();
 checkWhatsNew();
 setTimeout(checkUpdate, 1500);

@@ -18,6 +18,7 @@
 | Nhập từ Excel, tải file mẫu, xuất báo cáo Excel | Tab Thêm |
 | Hỏi bằng giọng nói | Nút cam “Bấm để hỏi bằng giọng nói” hoặc micro góc trên |
 | Sao lưu / khôi phục dữ liệu | Tab Thêm |
+| Thùng rác: mục đã xoá giữ 7 ngày, khôi phục được; quá 7 ngày tự xoá vĩnh viễn | Tab Thêm → Thùng rác, hoặc nút “Hoàn tác” ngay sau khi xoá |
 
 ## Đồng bộ nhiều máy qua Google Drive
 Dữ liệu lưu tại *Google Drive › Khoán nhân công › du_lieu_khoan_nhan_cong.json*, mỗi ngày thêm 1 bản `sao_luu_YYYY-MM-DD.json`.

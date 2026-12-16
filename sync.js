@@ -43,6 +43,16 @@ function mergeDB(a, b) {
     out.phoneU[p] = Math.max(ua[p] || 0, ub[p] || 0);
     if (v) out.phone[p] = v;
   });
+  // Thùng rác: gộp theo mục; bỏ mục đã khôi phục (đang có trong dữ liệu), đã xoá hẳn, hoặc quá 7 ngày
+  const tdel = Object.assign({}, a.trashDel || {});
+  Object.entries(b.trashDel || {}).forEach(([id, t]) => { if (!tdel[id] || t > tdel[id]) tdel[id] = t; });
+  const old = Date.now() - 30 * 86400000;
+  Object.keys(tdel).forEach(id => { if (tdel[id] < old) delete tdel[id]; });
+  const live = new Set([...out.ct, ...out.hm, ...out.tu].map(r => r.id));
+  const lim = Date.now() - 7 * 86400000, tm = new Map();
+  [...(a.trash || []), ...(b.trash || [])].forEach(t => { const o = tm.get(t.id); if (!o || t.at > o.at) tm.set(t.id, t); });
+  out.trash = [...tm.values()].filter(t => !live.has(t.id) && !(tdel[t.id] >= t.at) && t.at > lim);
+  out.trashDel = tdel;
   out.updated = [a.updated, b.updated].filter(Boolean).sort().pop();
   return out;
 }
