@@ -558,8 +558,4 @@ body::before{background:
 .ctj summary::-webkit-details-marker{display:none}.ctj summary b{font-size:.95rem;color:#0B4F8A}
 .ctj .ctj-hide{display:none}.ctj[open] .ctj-hide{display:inline}.ctj[open] .ctj-show{display:none}
 .ctj-b{padding:10px 10px 2px;background:#EEF4FB}
-
-.dgrp{background:#fff;border-radius:18px;margin-bottom:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,30,80,.12)}
-.dgrp summary{gap:8px;font-size:1.02rem}.dgrp .dg-n{flex:1;color:#1a2433;font-size:1.1rem}.dgrp summary em{font-style:normal;font-weight:600;color:#5a6b80;font-size:.9rem}
-.dgrp .ctj-show,.dgrp .ctj-hide{white-space:nowrap;font-size:.95rem}
-.dgrp .ctj-b{padding-top:10px}
+.ctw[hidden]{display:none}

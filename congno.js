@@ -441,21 +441,25 @@ let selCt = null, jobQ = '', jobQCt = null;
 const sel = new Set();
 const gopKey = h => nd(h.doi) + '|' + round(h.dg) + '|' + nd(h.dv);
 const jobS = h => ' ' + nd([h.ten, h.doi, h.dv, h.ghiChu, (h.gop || []).map(g => g.ten + ' ' + g.ghiChu).join(' ')].join(' ')).replace(/[^a-z0-9+]+/g, ' ');
-function jobListHTML(id, jobs) {
+function jobListHTML(id, jobs, byDoi) {
   if (selCt && selCt !== id) { selCt = null; sel.clear(); }
   if (jobQCt !== id) { jobQ = ''; jobQCt = id; }
   const on = selCt === id, k = nd(jobQ).trim();
   const item = h => on ? jobItem(h, { hideDoi: true }).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`) : jobItem(h, { hideDoi: true });
-  return `<div class="jtools">${jobs.length > 5 ? `<div class="search small jq"><span class="s-ico">${ic('search')}</span><input id="qjob" type="search" value="${esc(jobQ)}" placeholder="Lọc công việc, lý trình, đội…" autocomplete="off"></div>` : ''}
-      <button class="btn ${on ? 'ok' : 'ghost'} selbtn" data-act="sel-mode" data-ct="${id}">${on ? 'Xong' : ic('check') + ' Chọn nhiều'}</button></div>
+  return `${jobs.length ? `<div class="jtools">${jobs.length > 5 ? `<div class="search small jq"><span class="s-ico">${ic('search')}</span><input id="qjob" type="search" value="${esc(jobQ)}" placeholder="Lọc công việc, lý trình, đội…" autocomplete="off"></div>` : ''}
+      <button class="btn ${on ? 'ok' : 'ghost'} selbtn" data-act="sel-mode" data-ct="${id}">${on ? 'Xong' : ic('check') + ' Chọn nhiều'}</button></div>` : ''}
     ${on ? `<div class="selhead"><button data-act="sel-all">${ic('check')} Chọn tất cả đang hiện</button><button data-act="sel-none">Bỏ chọn hết</button></div>` : ''}
     <div id="jlist">${(() => {
-      const names = []; jobs.forEach(h => { const n = (h.doi || '').trim(); if (!names.some(x => sameName(x, n))) names.push(n); });
+      const names = byDoi.map(r => r.n);
+      jobs.forEach(h => { const n = (h.doi || '').trim(); if (!names.some(x => sameName(x, n))) names.push(n); });
       const hid = h => k && !jobS(h).includes(' ' + k.replace(/[^a-z0-9+]+/g, ' ')) && !jobS(h).includes(k);
       return names.map(n => { const js = jobs.filter(h => sameName(h.doi, n)), key = 'c:' + id + '|' + n, vis = js.filter(h => !hid(h)).length;
-        const open = on || !!k || dtOpen.has(key);
-        return `<details class="ctj dgrp" data-k="${esc(key)}"${open ? ' open' : ''}${k && !vis ? ' hidden' : ''}><summary><span class="ctj-show">▾</span><span class="ctj-hide">▴</span><span class="dg-n">${n ? esc(n) : 'Chưa giao đội'}</span><em>${js.length} việc</em><b>${fmtShort(js.reduce((a, h) => a + ttHM(h), 0))}</b></summary>
-        <div class="ctj-b">${js.map(h => `<div class="jw" data-s="${esc(jobS(h))}"${hid(h) ? ' hidden' : ''}>${item(h)}</div>`).join('')}</div></details>`; }).join('');
+        const open = on || !!k || dtOpen.has(key), r = byDoi.find(x => sameName(x.n, n)), tong = js.reduce((a, h) => a + ttHM(h), 0);
+        const head = n && r ? `<a class="item" href="#dt/${encodeURIComponent(n)}">${avatar(n)}<div class="bd"><div class="t">${esc(n)}</div><div class="s">${js.length} công việc</div>${mini3(r)}</div></a>`
+          : `<div class="item">${avatar('?')}<div class="bd"><div class="t">Chưa giao đội</div><div class="s">${js.length} công việc</div></div></div>`;
+        return `<div class="ctw"${k && !vis ? ' hidden' : ''}>${head}
+        ${js.length ? `<details class="ctj" data-k="${esc(key)}"${open ? ' open' : ''}><summary><span class="ctj-show">▾ Hiện ${js.length} công việc</span><span class="ctj-hide">▴ Ẩn công việc</span><b>${fmtShort(tong)}</b></summary>
+        <div class="ctj-b">${js.map(h => `<div class="jw" data-s="${esc(jobS(h))}"${hid(h) ? ' hidden' : ''}>${item(h)}</div>`).join('')}</div></details>` : ''}</div>`; }).join('');
     })()}</div>
     <div class="muted center" id="jcount" style="margin:-4px 0 8px">${k ? '' : ''}</div>
     ${on ? `<div style="height:96px"></div><div class="selbar" id="selbar">${selBarHTML()}</div>` : ''}`;
@@ -500,7 +504,7 @@ function filterJobs(q) {
   jobQ = q; const k = nd(q).trim(), k2 = ' ' + k.replace(/[^a-z0-9+]+/g, ' ');
   let n = 0, all = 0;
   document.querySelectorAll('#jlist .jw').forEach(w => { const show = !k || w.dataset.s.includes(k2) || w.dataset.s.includes(k); w.hidden = !show; all++; if (show) n++; });
-  document.querySelectorAll('#jlist .dgrp').forEach(d => { const v = d.querySelectorAll('.jw:not([hidden])').length; d.hidden = !!k && !v; d.open = !!k || selCt ? true : dtOpen.has(d.dataset.k); });
+  document.querySelectorAll('#jlist .ctw').forEach(w => { w.hidden = !!k && !w.querySelector('.jw:not([hidden])'); const d = w.querySelector('details'); if (d) d.open = !!k || selCt ? true : dtOpen.has(d.dataset.k); });
   const c = $('#jcount'); if (c) c.textContent = k ? `Đang hiện ${n}/${all} công việc` : '';
 }
 function selMove() {

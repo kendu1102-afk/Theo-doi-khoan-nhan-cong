@@ -414,10 +414,9 @@ function vCT(id) {
   });
   app.innerHTML = `${moneyBox(s, 'Tổng hợp công trình')}${window.chartsCT ? chartsCT(id, byDoi, jobs) : ''}
     <div class="btns"><button class="btn ok" data-act="add-tu" data-ct="${id}">${ic('cash')} Tạm ứng</button><button class="btn" data-act="add-hm" data-ct="${id}">${ic('plus')} Công việc</button></div>
-    ${byDoi.length ? `<div class="sec-title">Theo đội trưởng</div>${byDoi.map(r => `<a class="item" href="#dt/${encodeURIComponent(r.n)}">${avatar(r.n)}<div class="bd"><div class="t">${esc(r.n)}</div>${mini3(r)}</div></a>`).join('')}` : ''}
     ${c.han ? `<div class="card" style="padding:12px 16px">${ic('bell')} <b>${esc(hanText(c))}</b> ${hanChip(c)}</div>` : ''}
-    <div class="sec-title">Công việc giao khoán <small>${fmt(s.giao)}</small></div>
-    ${jobs.length ? jobListHTML(id, jobs) : '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
+    ${byDoi.length || jobs.length ? `<div class="sec-title">Theo đội trưởng</div>${jobListHTML(id, jobs, byDoi)}` : ''}
+    ${jobs.length ? '' : '<div class="card muted center">Chưa có công việc. Bấm “+ Công việc”.</div>'}
     ${jobs.length ? `<div class="btns">${jobs.length > 1 ? `<button class="btn ghost" data-act="gop" data-ct="${id}">${ic('merge')} Gộp công việc</button>` : ''}${DB.ct.length > 1 ? `<button class="btn ghost" data-act="sel-mode" data-ct="${id}">${ic('up')} Chuyển sang CT khác</button>` : ''}<a class="btn ghost" href="#kl" data-act="kl-ct" data-ct="${id}">${ic('ruler')} Tổng khối lượng</a></div>` : ''}
     <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
     ${advs.map(t => advItem(t)).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
@@ -1299,8 +1298,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.2.2';
+const APP_VERSION = '2.2.3';
 const CHANGELOG = [
+  { v: '2.2.3', d: '17/12/2026', notes: ['Trang công trình: bỏ mục “Công việc giao khoán”, công việc nằm ngay dưới từng đội trưởng, có nút Hiện/Ẩn như trang đội trưởng'] },
   { v: '2.2.2', d: '17/12/2026', notes: ['Trang công trình: công việc giao khoán xếp theo từng đội trưởng, có nút Hiện/Ẩn cho từng đội'] },
   { v: '2.2.1', d: '17/12/2026', notes: ['Trang đội trưởng: công việc nhận khoán nằm trong từng công trình, có nút Hiện/Ẩn cho từng công trình'] },
   { v: '2.2.0', d: '16/12/2026', notes: ['Góc trái là nút răng cưa (Cài đặt, Thêm); thanh dưới thay “Thêm” bằng “Tra công nợ”', 'Tab Công trình/Đội trưởng/Tạm ứng bỏ biểu tượng đồng bộ, thay bằng mũi tên chọn nhanh (nay hiện đủ tên)', 'Trang đội trưởng có nút “Thêm công việc” cho đúng đội đó'] },
