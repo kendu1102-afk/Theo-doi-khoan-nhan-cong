@@ -445,11 +445,18 @@ function jobListHTML(id, jobs) {
   if (selCt && selCt !== id) { selCt = null; sel.clear(); }
   if (jobQCt !== id) { jobQ = ''; jobQCt = id; }
   const on = selCt === id, k = nd(jobQ).trim();
-  const item = h => on ? jobItem(h).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`) : jobItem(h);
+  const item = h => on ? jobItem(h, { hideDoi: true }).replace('class="job" data-act="edit-hm"', `class="job selj${sel.has(h.id) ? ' on' : ''}" data-act="sel-tog"`) : jobItem(h, { hideDoi: true });
   return `<div class="jtools">${jobs.length > 5 ? `<div class="search small jq"><span class="s-ico">${ic('search')}</span><input id="qjob" type="search" value="${esc(jobQ)}" placeholder="Lọc công việc, lý trình, đội…" autocomplete="off"></div>` : ''}
       <button class="btn ${on ? 'ok' : 'ghost'} selbtn" data-act="sel-mode" data-ct="${id}">${on ? 'Xong' : ic('check') + ' Chọn nhiều'}</button></div>
     ${on ? `<div class="selhead"><button data-act="sel-all">${ic('check')} Chọn tất cả đang hiện</button><button data-act="sel-none">Bỏ chọn hết</button></div>` : ''}
-    <div id="jlist">${jobs.map(h => `<div class="jw" data-s="${esc(jobS(h))}"${k && !jobS(h).includes(' ' + k.replace(/[^a-z0-9+]+/g, ' ')) && !jobS(h).includes(k) ? ' hidden' : ''}>${item(h)}</div>`).join('')}</div>
+    <div id="jlist">${(() => {
+      const names = []; jobs.forEach(h => { const n = (h.doi || '').trim(); if (!names.some(x => sameName(x, n))) names.push(n); });
+      const hid = h => k && !jobS(h).includes(' ' + k.replace(/[^a-z0-9+]+/g, ' ')) && !jobS(h).includes(k);
+      return names.map(n => { const js = jobs.filter(h => sameName(h.doi, n)), key = 'c:' + id + '|' + n, vis = js.filter(h => !hid(h)).length;
+        const open = on || !!k || dtOpen.has(key);
+        return `<details class="ctj dgrp" data-k="${esc(key)}"${open ? ' open' : ''}${k && !vis ? ' hidden' : ''}><summary><span class="ctj-show">▾</span><span class="ctj-hide">▴</span><span class="dg-n">${n ? esc(n) : 'Chưa giao đội'}</span><em>${js.length} việc</em><b>${fmtShort(js.reduce((a, h) => a + ttHM(h), 0))}</b></summary>
+        <div class="ctj-b">${js.map(h => `<div class="jw" data-s="${esc(jobS(h))}"${hid(h) ? ' hidden' : ''}>${item(h)}</div>`).join('')}</div></details>`; }).join('');
+    })()}</div>
     <div class="muted center" id="jcount" style="margin:-4px 0 8px">${k ? '' : ''}</div>
     ${on ? `<div style="height:96px"></div><div class="selbar" id="selbar">${selBarHTML()}</div>` : ''}`;
 }
@@ -493,6 +500,7 @@ function filterJobs(q) {
   jobQ = q; const k = nd(q).trim(), k2 = ' ' + k.replace(/[^a-z0-9+]+/g, ' ');
   let n = 0, all = 0;
   document.querySelectorAll('#jlist .jw').forEach(w => { const show = !k || w.dataset.s.includes(k2) || w.dataset.s.includes(k); w.hidden = !show; all++; if (show) n++; });
+  document.querySelectorAll('#jlist .dgrp').forEach(d => { const v = d.querySelectorAll('.jw:not([hidden])').length; d.hidden = !!k && !v; d.open = !!k || selCt ? true : dtOpen.has(d.dataset.k); });
   const c = $('#jcount'); if (c) c.textContent = k ? `Đang hiện ${n}/${all} công việc` : '';
 }
 function selMove() {
@@ -1463,4 +1471,4 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = 
 
 /* Trang đội trưởng: nhớ công trình nào đang mở danh sách công việc */
 const dtOpen = new Set(); window.dtOpen = dtOpen;
-document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('ctj')) { if (d.open) dtOpen.add(d.dataset.k); else dtOpen.delete(d.dataset.k); } }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('ctj')) { if (selCt || jobQ) return; if (d.open) dtOpen.add(d.dataset.k); else dtOpen.delete(d.dataset.k); } }, true);

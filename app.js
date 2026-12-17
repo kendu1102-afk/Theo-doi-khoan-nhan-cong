@@ -1299,8 +1299,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 const CHANGELOG = [
+  { v: '2.2.2', d: '17/12/2026', notes: ['Trang công trình: công việc giao khoán xếp theo từng đội trưởng, có nút Hiện/Ẩn cho từng đội'] },
   { v: '2.2.1', d: '17/12/2026', notes: ['Trang đội trưởng: công việc nhận khoán nằm trong từng công trình, có nút Hiện/Ẩn cho từng công trình'] },
   { v: '2.2.0', d: '16/12/2026', notes: ['Góc trái là nút răng cưa (Cài đặt, Thêm); thanh dưới thay “Thêm” bằng “Tra công nợ”', 'Tab Công trình/Đội trưởng/Tạm ứng bỏ biểu tượng đồng bộ, thay bằng mũi tên chọn nhanh (nay hiện đủ tên)', 'Trang đội trưởng có nút “Thêm công việc” cho đúng đội đó'] },
   { v: '2.1.0', d: '16/12/2026', notes: ['Công trình / Đội trưởng / Tạm ứng: thay biểu tượng góc trái bằng mũi tên ▾ chọn nhanh sang mục khác', 'Mỗi lần lưu có hộp thoại nhắc việc sắp làm với 2 nút Chấp nhận / Từ chối (tắt được ở Thêm → Cài đặt)'] },
