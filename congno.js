@@ -1460,3 +1460,7 @@ document.addEventListener('click', e => {
   if (tg) { setPref('confirm', !cfmOn()); render(); toast(cfmOn() ? 'Đã bật hỏi xác nhận trước khi lưu' : 'Đã tắt hỏi xác nhận'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = $('#cfm'); if (d) d.remove(); } });
+
+/* Trang đội trưởng: nhớ công trình nào đang mở danh sách công việc */
+const dtOpen = new Set(); window.dtOpen = dtOpen;
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('ctj')) { if (d.open) dtOpen.add(d.dataset.k); else dtOpen.delete(d.dataset.k); } }, true);

@@ -551,3 +551,10 @@ body::before{background:
 .cfm-b{display:flex;gap:10px;margin-top:14px}.cfm-b .btn{flex:1;min-height:54px;font-size:1.1rem}
 
 .qp-list .item .t{color:#1a2433!important}.qp-list .item .s{color:#5a6b80!important}
+
+.ctw{background:#fff;border-radius:20px;margin-bottom:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,30,80,.12)}
+.ctw>a.item{margin:0;box-shadow:none;border-radius:0;background:transparent}
+.ctj summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:#E6F0FB;color:#0B4F8A;font-weight:800;font-size:1.05rem;cursor:pointer;min-height:54px}
+.ctj summary::-webkit-details-marker{display:none}.ctj summary b{font-size:.95rem;color:#0B4F8A}
+.ctj .ctj-hide{display:none}.ctj[open] .ctj-hide{display:inline}.ctj[open] .ctj-show{display:none}
+.ctj-b{padding:10px 10px 2px;background:#EEF4FB}

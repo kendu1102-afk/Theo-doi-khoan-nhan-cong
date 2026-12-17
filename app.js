@@ -444,9 +444,11 @@ function vDT(name) {
     <div class="btns"><button class="btn ok" data-act="add-tu" data-doi="${esc(real)}">${ic('cash')} Tạm ứng</button><button class="btn" data-act="add-hm" data-doi="${esc(real)}">${ic('plus')} Thêm công việc</button>
     ${phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ic('phone')} Gọi</a>` : `<button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('phone')} Thêm SĐT</button>`}</div>
     <div class="sec-title">Theo từng công trình</div>
-    ${s.byCT.map(r => `<a class="item" href="#ct/${encodeURIComponent(r.id)}">${avatar(r.ten)}<div class="bd"><div class="t">${esc(r.ten)}</div><div class="s">${r.soViec} công việc</div>${mini3(r)}</div></a>`).join('')}
-    <div class="sec-title">Công việc nhận khoán <small>${fmt(s.giao)}</small></div>
-    ${s.hm.map(h => jobItem(h, { showCT: true, hideDoi: true })).join('') || '<div class="card muted center">Chưa có công việc.</div>'}
+    ${s.byCT.map(r => { const js = s.hm.filter(h => h.ctId === r.id), key = real + '|' + r.id;
+      return `<div class="ctw"><a class="item" href="#ct/${encodeURIComponent(r.id)}">${avatar(r.ten)}<div class="bd"><div class="t">${esc(r.ten)}</div><div class="s">${r.soViec} công việc</div>${mini3(r)}</div></a>
+      ${js.length ? `<details class="ctj" data-k="${esc(key)}" ${window.dtOpen && dtOpen.has(key) ? 'open' : ''}><summary><span class="ctj-show">▾ Hiện ${js.length} công việc</span><span class="ctj-hide">▴ Ẩn công việc</span><b>${fmtShort(js.reduce((x, h) => x + ttHM(h), 0))}</b></summary>
+      <div class="ctj-b">${js.map(h => jobItem(h, { hideDoi: true })).join('')}</div></details>` : ''}</div>`; }).join('')}
+    ${s.hm.some(h => !s.byCT.some(r => r.id === h.ctId)) ? `<div class="sec-title">Công việc chưa gắn công trình</div>${s.hm.filter(h => !s.byCT.some(r => r.id === h.ctId)).map(h => jobItem(h, { showCT: true, hideDoi: true })).join('')}` : ''}
     <div class="sec-title">Các lần tạm ứng <small>${fmt(s.ung)}</small></div>
     ${s.tu.sort((a, b) => (b.ngay || '').localeCompare(a.ngay || '')).map(t => advItem(t, { hideDoi: true })).join('') || '<div class="card muted center">Chưa tạm ứng lần nào.</div>'}
     <div class="btns one mt"><button class="btn ghost" data-act="edit-dt" data-name="${esc(real)}">${ic('edit')} Sửa tên / số điện thoại</button></div>`;
@@ -1297,8 +1299,9 @@ function answer(q) {
 
 /* ================== PHIÊN BẢN & CẬP NHẬT ================== */
 // Mỗi lần phát hành: tăng APP_VERSION, thêm dòng vào CHANGELOG, sửa version.json và VERSION trong sw.js cho khớp
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 const CHANGELOG = [
+  { v: '2.2.1', d: '17/12/2026', notes: ['Trang đội trưởng: công việc nhận khoán nằm trong từng công trình, có nút Hiện/Ẩn cho từng công trình'] },
   { v: '2.2.0', d: '16/12/2026', notes: ['Góc trái là nút răng cưa (Cài đặt, Thêm); thanh dưới thay “Thêm” bằng “Tra công nợ”', 'Tab Công trình/Đội trưởng/Tạm ứng bỏ biểu tượng đồng bộ, thay bằng mũi tên chọn nhanh (nay hiện đủ tên)', 'Trang đội trưởng có nút “Thêm công việc” cho đúng đội đó'] },
   { v: '2.1.0', d: '16/12/2026', notes: ['Công trình / Đội trưởng / Tạm ứng: thay biểu tượng góc trái bằng mũi tên ▾ chọn nhanh sang mục khác', 'Mỗi lần lưu có hộp thoại nhắc việc sắp làm với 2 nút Chấp nhận / Từ chối (tắt được ở Thêm → Cài đặt)'] },
   { v: '2.0.3', d: '16/12/2026', notes: ['Biểu đồ tròn tách đôi: bỏ cụm “đã ứng / còn phải trả” thừa ở tiêu đề'] },
